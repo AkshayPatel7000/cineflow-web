@@ -387,6 +387,7 @@ export function HomeClient() {
                   )}&region=${encodeURIComponent(
                     getPlatformQueryRegion(activePlatform, ottRegion)
                   )}`}
+                  prefetch={false}
                   className="row-count"
                   style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}
                 >
@@ -496,6 +497,7 @@ export function HomeClient() {
                 </div>
                 <Link
                   href={`/genres?type=${genreTab}`}
+                  prefetch={false}
                   className="row-count"
                   style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}
                 >
@@ -510,6 +512,7 @@ export function HomeClient() {
                 <Link
                   key={`${genreTab}:${g.id}`}
                   href={`/genres?type=${genreTab}&genre=${encodeURIComponent(String(g.id))}`}
+                  prefetch={false}
                   className="chip-button"
                 >
                   {g.name}

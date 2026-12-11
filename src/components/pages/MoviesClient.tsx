@@ -49,8 +49,9 @@ export function MoviesClient() {
   const initialYear = savedUi?.year || "";
   const initialRating = savedUi?.rating || "";
   const initialSort = savedUi?.sort || "popularity.desc";
+  const effectiveInitRegion = initialProvider ? initialRegion : "global";
 
-  const initialResKey = `movies:res:${initialProvider}:${initialRegion}:${initialGenre}:${initialYear}:${initialRating}:${initialSort}`;
+  const initialResKey = `movies:res:${initialProvider}:${effectiveInitRegion}:${initialGenre}:${initialYear}:${initialRating}:${initialSort}`;
   const initialRes = getViewCache<MoviesResultSnap>(initialResKey);
 
   const [genres, setGenres] = useState<GenreItem[]>(() => savedUi?.genres || []);
@@ -134,7 +135,8 @@ export function MoviesClient() {
       return;
     }
 
-    const resKey = `movies:res:${providerSlug}:${region}:${genre}:${year}:${rating}:${sort}`;
+    const effectiveRegion = providerSlug ? region : "global";
+    const resKey = `movies:res:${providerSlug}:${effectiveRegion}:${genre}:${year}:${rating}:${sort}`;
     const cached = getViewCache<MoviesResultSnap>(resKey);
     if (cached) {
       setItems(cached.items);
@@ -182,7 +184,8 @@ export function MoviesClient() {
     if (!hasTmdb || loading || loadingMore || page >= totalPages) return;
     const nextPage = page + 1;
     const token = tokenRef.current;
-    const resKey = `movies:res:${providerSlug}:${region}:${genre}:${year}:${rating}:${sort}`;
+    const effectiveRegion = providerSlug ? region : "global";
+    const resKey = `movies:res:${providerSlug}:${effectiveRegion}:${genre}:${year}:${rating}:${sort}`;
 
     setLoadingMore(true);
     setLoadMoreError(null);

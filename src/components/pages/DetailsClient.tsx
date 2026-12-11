@@ -374,6 +374,7 @@ export function DetailsClient() {
                     href={`/genres?type=${encodeURIComponent(
                       item.mediaType || "movie"
                     )}&genre=${encodeURIComponent(g.id)}`}
+                    prefetch={false}
                     className="details-genre-link"
                   >
                     {g.name}

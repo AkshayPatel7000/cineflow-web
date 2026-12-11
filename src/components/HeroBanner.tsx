@@ -71,7 +71,7 @@ export function HeroBanner({ item, eyebrow }: HeroBannerProps) {
               <PlayIcon size={15} />
               <span>Play</span>
             </button>
-            <Link href={detailsHref} className="secondary-button">
+            <Link href={detailsHref} prefetch={false} className="secondary-button">
               <InfoIcon size={16} />
               <span>More info</span>
             </Link>

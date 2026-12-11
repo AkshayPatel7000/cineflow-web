@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { getPosterUrl } from "@/lib/api/image";
@@ -28,7 +28,9 @@ export function MovieCard({ item, subtitle, progress, badge }: MovieCardProps) {
   const label = titleOf(item);
   const year = formatYear(item);
   const rating = formatRating(item);
-  const posterUrl = getPosterUrl(item);
+  const posterUrl = getPosterUrl(item, "w342");
+
+  const [imgStage, setImgStage] = useState<"primary" | "proxy" | "failed">("primary");
 
   const badgeText = badge || rating;
   const showStar = !badge && Boolean(rating);
@@ -53,17 +55,25 @@ export function MovieCard({ item, subtitle, progress, badge }: MovieCardProps) {
     mediaType
   )}/${encodeURIComponent(String(id))}`;
 
+  const activeSrc =
+    imgStage === "proxy" && posterUrl
+      ? `/api/img?url=${encodeURIComponent(posterUrl)}`
+      : posterUrl;
+
   return (
-    <Link href={href} className="poster-card" aria-label={label}>
+    <Link href={href} prefetch={false} className="poster-card" aria-label={label}>
       <div className="poster-media">
-        {posterUrl ? (
+        {activeSrc && imgStage !== "failed" ? (
           <Image
             unoptimized
-            src={posterUrl}
+            src={activeSrc}
             alt={label}
             fill
             sizes="(max-width: 640px) 150px, 200px"
             style={{ objectFit: "cover" }}
+            onError={() => {
+              setImgStage((prev) => (prev === "primary" ? "proxy" : "failed"));
+            }}
           />
         ) : (
           <div className="poster-placeholder">CF</div>

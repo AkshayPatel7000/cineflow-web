@@ -55,8 +55,9 @@ export function TvShowsClient() {
   const initialGenre = savedUi?.genre || "";
   const initialYear = savedUi?.year || "";
   const initialRating = savedUi?.rating || "";
+  const effectiveInitRegion = initialProvider ? initialRegion : "global";
 
-  const initialResKey = `tv:res:${initialProvider}:${initialRegion}:${initialCategory}:${initialGenre}:${initialYear}:${initialRating}`;
+  const initialResKey = `tv:res:${initialProvider}:${effectiveInitRegion}:${initialCategory}:${initialGenre}:${initialYear}:${initialRating}`;
   const initialRes = getViewCache<TvResultSnap>(initialResKey);
 
   const [genres, setGenres] = useState<GenreItem[]>(() => savedUi?.genres || []);
@@ -148,7 +149,8 @@ export function TvShowsClient() {
       return;
     }
 
-    const resKey = `tv:res:${providerSlug}:${region}:${category}:${genre}:${year}:${rating}`;
+    const effectiveRegion = providerSlug ? region : "global";
+    const resKey = `tv:res:${providerSlug}:${effectiveRegion}:${category}:${genre}:${year}:${rating}`;
     const cached = getViewCache<TvResultSnap>(resKey);
     if (cached) {
       setItems(cached.items);
@@ -196,7 +198,8 @@ export function TvShowsClient() {
     if (!hasTmdb || loading || loadingMore || page >= totalPages) return;
     const nextPage = page + 1;
     const token = tokenRef.current;
-    const resKey = `tv:res:${providerSlug}:${region}:${category}:${genre}:${year}:${rating}`;
+    const effectiveRegion = providerSlug ? region : "global";
+    const resKey = `tv:res:${providerSlug}:${effectiveRegion}:${category}:${genre}:${year}:${rating}`;
 
     setLoadingMore(true);
     setLoadMoreError(null);
