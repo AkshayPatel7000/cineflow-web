@@ -2,11 +2,17 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { ClockIcon, CloseIcon, SearchIcon } from "@/components/Icons";
 import { MovieCard } from "@/components/MovieCard";
 import { EmptyState, LoadingState } from "@/components/StateViews";
 import { searchAnime } from "@/lib/api/anilist";
 import { searchMovies, searchTv } from "@/lib/api/tmdb";
 import { hasValidTmdbKey } from "@/lib/config";
+import {
+  addRecentSearch,
+  clearRecentSearches,
+  getRecentSearches,
+} from "@/lib/search-history";
 import type { MediaItem } from "@/lib/types";
 import { getViewCache, setViewCache } from "@/lib/view-cache";
 
@@ -48,9 +54,17 @@ export function SearchClient() {
     () => cachedByQuery?.anime || []
   );
   const [loading, setLoading] = useState(false);
+  const [recent, setRecent] = useState<string[]>(() => getRecentSearches());
 
   const tokenRef = useRef(0);
   const hasTmdb = hasValidTmdbKey();
+
+  useEffect(() => {
+    if (urlQ && urlQ !== query) {
+      Promise.resolve().then(() => setQuery(urlQ));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [urlQ]);
 
   useEffect(() => {
     setViewCache<SearchSnap>("search:last", { query, tab, movies, tv, anime });
@@ -111,8 +125,9 @@ export function SearchClient() {
       setMovies(nextMovies);
       setTv(nextTv);
       setAnime(nextAnime);
+      setRecent(addRecentSearch(trimmed));
       setLoading(false);
-    }, 400);
+    }, 350);
 
     return () => clearTimeout(timer);
   }, [query, hasTmdb]);
@@ -130,6 +145,8 @@ export function SearchClient() {
   if (tab === "all" || tab === "tv") visibleList = visibleList.concat(tv);
   if (tab === "all" || tab === "anime") visibleList = visibleList.concat(anime);
 
+  const totalCount = movies.length + tv.length + anime.length;
+
   return (
     <div className="screen-container">
       <div className="screen-header">
@@ -137,33 +154,38 @@ export function SearchClient() {
       </div>
 
       <div className="search-input-wrap">
-        <input
-          type="search"
-          className="search-input"
-          placeholder="Search movies, TV shows and anime…"
-          autoComplete="off"
-          autoFocus
-          value={query}
-          onChange={(e) => handleQueryChange(e.target.value)}
-        />
-        {query && (
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={() => handleQueryChange("")}
-          >
-            Clear
-          </button>
-        )}
+        <div className="search-input-box">
+          <SearchIcon size={18} className="search-input-icon" />
+          <input
+            type="search"
+            className="search-input"
+            placeholder="Search movies, TV shows and anime…"
+            autoComplete="off"
+            autoFocus
+            value={query}
+            onChange={(e) => handleQueryChange(e.target.value)}
+            aria-label="Search movies, TV shows and anime"
+          />
+          {query && (
+            <button
+              type="button"
+              className="search-input-clear"
+              aria-label="Clear search"
+              onClick={() => handleQueryChange("")}
+            >
+              <CloseIcon size={15} />
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="search-tabs">
         {(
           [
-            { id: "all", label: "All" },
-            { id: "movie", label: "Movies" },
-            { id: "tv", label: "TV Shows" },
-            { id: "anime", label: "Anime" },
+            { id: "all", label: query.trim() ? `All (${totalCount})` : "All" },
+            { id: "movie", label: query.trim() ? `Movies (${movies.length})` : "Movies" },
+            { id: "tv", label: query.trim() ? `TV Shows (${tv.length})` : "TV Shows" },
+            { id: "anime", label: query.trim() ? `Anime (${anime.length})` : "Anime" },
           ] as const
         ).map((t) => (
           <button
@@ -178,10 +200,38 @@ export function SearchClient() {
       </div>
 
       {!query.trim() ? (
-        <EmptyState
-          title="Search CineFlow"
-          subtitle="Type a movie, TV show, or anime title above."
-        />
+        recent.length > 0 ? (
+          <div className="recent-searches recent-searches-page">
+            <div className="recent-searches-header">
+              <span>Recent Searches</span>
+              <button
+                type="button"
+                className="recent-clear-btn"
+                onClick={() => setRecent(clearRecentSearches())}
+              >
+                Clear
+              </button>
+            </div>
+            <div className="recent-searches-list">
+              {recent.map((term) => (
+                <button
+                  key={term}
+                  type="button"
+                  className="recent-chip"
+                  onClick={() => handleQueryChange(term)}
+                >
+                  <ClockIcon size={13} />
+                  <span>{term}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <EmptyState
+            title="Search CineFlow"
+            subtitle="Type a movie, TV show, or anime title above. Tip: press ⌘K or / anywhere to quick search."
+          />
+        )
       ) : loading ? (
         <LoadingState message={`Searching for "${query.trim()}"…`} />
       ) : !visibleList.length ? (

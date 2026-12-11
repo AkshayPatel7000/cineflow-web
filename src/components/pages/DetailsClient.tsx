@@ -3,12 +3,11 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
 import { useCineFlow } from "@/components/CineFlowProvider";
 import { ContentRow } from "@/components/ContentRow";
 import { EpisodeList } from "@/components/EpisodeList";
 import {
-  ArrowLeftIcon,
   CheckIcon,
   ClockIcon,
   CloseIcon,
@@ -76,7 +75,6 @@ function formatRuntimeMinutes(minutes: number | null | undefined, mediaType: Med
 
 export function DetailsClient() {
   const params = useParams<{ source: string; type: string; id: string }>();
-  const router = useRouter();
   const { openPlayer, showToast } = useCineFlow();
 
   const source = decodeURIComponent(params.source || "tmdb") as MediaSource;
@@ -316,17 +314,6 @@ export function DetailsClient() {
       )}
 
       <div className="details-content">
-        <div className="details-back-wrap">
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={() => router.back()}
-          >
-            <ArrowLeftIcon size={16} />
-            <span>Back</span>
-          </button>
-        </div>
-
         <div className="details-hero-grid">
           <div className="details-poster">
             {posterUrl ? (
@@ -381,21 +368,6 @@ export function DetailsClient() {
                   >
                     {g.name}
                   </Link>
-                ))}
-              </div>
-            )}
-
-            <p className="details-overview">
-              {item.overview || "No synopsis available."}
-            </p>
-
-            {facts.length > 0 && (
-              <div className="details-facts">
-                {facts.map((f) => (
-                  <div key={f.label}>
-                    <span className="details-fact-label">{f.label}</span>
-                    <span className="details-fact-value">{f.value}</span>
-                  </div>
                 ))}
               </div>
             )}
@@ -455,11 +427,55 @@ export function DetailsClient() {
                 <span>{saved ? "In My List" : "My List"}</span>
               </button>
             </div>
+
+            <p className="details-overview">
+              {item.overview || "No synopsis available."}
+            </p>
+
+            {facts.length > 0 && (
+              <div className="details-facts">
+                {facts.map((f) => (
+                  <div key={f.label}>
+                    <span className="details-fact-label">{f.label}</span>
+                    <span className="details-fact-value">{f.value}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
+        {(showOttSection ||
+          item.mediaType === "tv" ||
+          item.mediaType === "anime" ||
+          (item.cast && item.cast.length > 0) ||
+          similarItems.length > 0) && (
+          <nav className="details-jump-nav" aria-label="Jump to section">
+            {showOttSection && (
+              <a href="#details-ott" className="details-jump-pill">
+                Where to Watch
+              </a>
+            )}
+            {(item.mediaType === "tv" || item.mediaType === "anime") && (
+              <a href="#details-episodes" className="details-jump-pill">
+                Episodes
+              </a>
+            )}
+            {item.cast && item.cast.length > 0 && (
+              <a href="#details-cast" className="details-jump-pill">
+                Top Cast
+              </a>
+            )}
+            {similarItems.length > 0 && (
+              <a href="#details-similar" className="details-jump-pill">
+                More Like This
+              </a>
+            )}
+          </nav>
+        )}
+
         {showOttSection && (
-          <section className="ott-section" aria-label="Where to watch on original OTT platforms">
+          <section id="details-ott" className="ott-section" aria-label="Where to watch on original OTT platforms">
             <div className="ott-header">
               <div className="ott-title-group">
                 <h2 className="ott-title">Where to Watch (OTT Platforms)</h2>
@@ -613,16 +629,18 @@ export function DetailsClient() {
         )}
 
         {(item.mediaType === "tv" || item.mediaType === "anime") && (
-          <EpisodeList
-            item={item}
-            onPlayEpisode={(seasonNum, episodeNum, epTitle, epProg) =>
-              launchPlayer(seasonNum, episodeNum, epTitle, epProg)
-            }
-          />
+          <div id="details-episodes">
+            <EpisodeList
+              item={item}
+              onPlayEpisode={(seasonNum, episodeNum, epTitle, epProg) =>
+                launchPlayer(seasonNum, episodeNum, epTitle, epProg)
+              }
+            />
+          </div>
         )}
 
         {item.cast && item.cast.length > 0 && (
-          <section className="cast-section" aria-label="Cast">
+          <section id="details-cast" className="cast-section" aria-label="Cast">
             <div className="row-heading">
               <h2>Top Cast</h2>
               <span className="row-count">
@@ -662,7 +680,7 @@ export function DetailsClient() {
         )}
 
         {similarItems.length > 0 && (
-          <div style={{ marginTop: "40px" }}>
+          <div id="details-similar" style={{ marginTop: "40px" }}>
             <ContentRow
               title="More Like This"
               items={similarItems.slice(0, 15)}

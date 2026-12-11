@@ -1,9 +1,10 @@
 "use client";
 
-import React, { Suspense } from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCineFlow } from "./CineFlowProvider";
+import { GlobalSearchModal } from "./GlobalSearchModal";
 import {
   BookmarkIcon,
   FilmIcon,
@@ -24,7 +25,6 @@ const DESKTOP_NAV_ITEMS = [
   { href: "/anime", label: "Anime", Icon: SparklesIcon },
   { href: "/genres", label: "Genres", Icon: GridIcon },
   { href: "/watchlist", label: "My List", Icon: BookmarkIcon },
-  { href: "/search", label: "Search", Icon: SearchIcon },
   { href: "/settings", label: "Settings", Icon: SettingsIcon },
 ];
 
@@ -54,6 +54,33 @@ function BrandLogo() {
 function HeaderInner() {
   const pathname = usePathname();
   const { online } = useCineFlow();
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+        return;
+      }
+      if (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        const target = e.target as HTMLElement | null;
+        const tag = target?.tagName?.toLowerCase();
+        if (
+          tag === "input" ||
+          tag === "textarea" ||
+          tag === "select" ||
+          target?.isContentEditable
+        ) {
+          return;
+        }
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";
@@ -83,13 +110,21 @@ function HeaderInner() {
         </nav>
 
         <div className="top-actions">
-          <span
-            className={`network-badge${online ? "" : " offline"}`}
-            aria-live="polite"
+          <button
+            type="button"
+            className="header-search-btn"
+            onClick={() => setSearchOpen(true)}
+            aria-label="Open quick search (Ctrl+K)"
+            title="Quick search (⌘K / /)"
           >
-            {online ? <WifiIcon size={13} /> : <WifiOffIcon size={13} />}
-            <span>{online ? "Online" : "Offline"}</span>
-          </span>
+            <span className="header-search-btn-left">
+              <SearchIcon size={14} />
+              <span>Search movies, shows, anime…</span>
+            </span>
+            <kbd className="header-search-kbd">⌘K</kbd>
+          </button>
+
+
 
           {/* Compact mobile quick actions */}
           <div className="mobile-top-actions">
@@ -105,13 +140,14 @@ function HeaderInner() {
               <SparklesIcon size={13} />
               <span>Anime</span>
             </Link>
-            <Link
-              href="/search"
-              className={`mobile-icon-link${isActive("/search") ? " is-current" : ""}`}
-              aria-label="Search"
+            <button
+              type="button"
+              className={`mobile-icon-link${searchOpen || isActive("/search") ? " is-current" : ""}`}
+              aria-label="Quick search"
+              onClick={() => setSearchOpen(true)}
             >
               <SearchIcon size={17} />
-            </Link>
+            </button>
             <Link
               href="/settings"
               className={`mobile-icon-link${isActive("/settings") ? " is-current" : ""}`}
@@ -122,6 +158,8 @@ function HeaderInner() {
           </div>
         </div>
       </header>
+
+      <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
 
       {/* Native-style Fixed Bottom Tab Bar for Mobile / Tablet */}
       <nav className="mobile-bottom-nav" aria-label="Mobile bottom navigation">
