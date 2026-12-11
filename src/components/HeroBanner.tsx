@@ -6,7 +6,7 @@ import { getBackdropUrl } from "@/lib/api/image";
 import { formatRating, formatYear, stripHtml, titleOf } from "@/lib/format";
 import type { MediaItem } from "@/lib/types";
 import { useCineFlow } from "./CineFlowProvider";
-import { InfoIcon, PlayIcon, StarIcon } from "./Icons";
+import { ExternalLinkIcon, InfoIcon, PlayIcon, StarIcon } from "./Icons";
 
 interface HeroBannerProps {
   item: MediaItem;
@@ -65,11 +65,26 @@ export function HeroBanner({ item, eyebrow }: HeroBannerProps) {
                 openPlayer(item, {
                   season: item.season || 1,
                   episode: item.episode || 1,
+                  mode: "embed",
                 })
               }
             >
               <PlayIcon size={15} />
-              <span>Play</span>
+              <span>Play in Same Window</span>
+            </button>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() =>
+                openPlayer(item, {
+                  season: item.season || 1,
+                  episode: item.episode || 1,
+                  mode: "new-tab",
+                })
+              }
+            >
+              <ExternalLinkIcon size={15} />
+              <span>Open in New Tab</span>
             </button>
             <Link href={detailsHref} prefetch={false} className="secondary-button">
               <InfoIcon size={16} />

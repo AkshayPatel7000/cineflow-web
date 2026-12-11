@@ -203,6 +203,7 @@ export function discoverAnime(filters: {
   season?: string;
   year?: number;
   seasonYear?: number;
+  search?: string;
 } = {}): Promise<PagedResponse<MediaItem>> {
   const sortMap: Record<string, string[]> = {
     trending: ["TRENDING_DESC"],
@@ -222,6 +223,7 @@ export function discoverAnime(filters: {
     genre: filters.genre || undefined,
     season: filters.season || undefined,
     seasonYear: filters.year || filters.seasonYear || undefined,
+    search: filters.search || undefined,
   });
 }
 

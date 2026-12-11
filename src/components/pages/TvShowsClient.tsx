@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { FilterSearchInput } from "@/components/FilterSearchInput";
 import { InfiniteScrollSentinel } from "@/components/InfiniteScrollSentinel";
 import { MovieCard } from "@/components/MovieCard";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
@@ -11,10 +12,11 @@ import {
   getPopularTv,
   getTopRatedTv,
   getTvGenres,
+  searchTv,
 } from "@/lib/api/tmdb";
 import { hasValidTmdbKey } from "@/lib/config";
 import { appendUniqueMedia } from "@/lib/format";
-import { useCurrentYear } from "@/lib/hooks";
+import { useCurrentYear, useDebouncedValue } from "@/lib/hooks";
 import {
   detectDefaultRegion,
   getPlatformProviderId,
@@ -32,6 +34,7 @@ interface TvFiltersSnap {
   genre: string;
   year: string;
   rating: string;
+  search: string;
   genres: GenreItem[];
 }
 
@@ -55,9 +58,10 @@ export function TvShowsClient() {
   const initialGenre = savedUi?.genre || "";
   const initialYear = savedUi?.year || "";
   const initialRating = savedUi?.rating || "";
+  const initialSearch = savedUi?.search || "";
   const effectiveInitRegion = initialProvider ? initialRegion : "global";
 
-  const initialResKey = `tv:res:${initialProvider}:${effectiveInitRegion}:${initialCategory}:${initialGenre}:${initialYear}:${initialRating}`;
+  const initialResKey = `tv:res:${initialProvider}:${effectiveInitRegion}:${initialCategory}:${initialGenre}:${initialYear}:${initialRating}:${initialSearch.trim().toLowerCase()}`;
   const initialRes = getViewCache<TvResultSnap>(initialResKey);
 
   const [genres, setGenres] = useState<GenreItem[]>(() => savedUi?.genres || []);
@@ -69,6 +73,8 @@ export function TvShowsClient() {
   const [genre, setGenre] = useState(initialGenre);
   const [year, setYear] = useState(initialYear);
   const [rating, setRating] = useState(initialRating);
+  const [search, setSearch] = useState(initialSearch);
+  const debouncedSearch = useDebouncedValue(search, 350).trim();
 
   const [page, setPage] = useState(initialRes?.page || 1);
   const [totalPages, setTotalPages] = useState(initialRes?.totalPages || 1);
@@ -112,12 +118,17 @@ export function TvShowsClient() {
       genre,
       year,
       rating,
+      search,
       genres,
     });
-  }, [providerSlug, region, category, genre, year, rating, genres]);
+  }, [providerSlug, region, category, genre, year, rating, search, genres]);
 
   const fetchTvPage = useCallback(
     async (targetPage: number) => {
+      if (debouncedSearch) {
+        return searchTv(debouncedSearch, targetPage);
+      }
+
       const platform = OTT_PLATFORMS.find((p) => p.slug === providerSlug);
       const queryRegion = platform ? getPlatformQueryRegion(platform, region) : "";
       const watchProvider = platform
@@ -140,7 +151,7 @@ export function TvShowsClient() {
       if (category === "on_the_air") return getOnTheAirTv(targetPage);
       return getPopularTv(targetPage);
     },
-    [providerSlug, region, category, genre, year, rating]
+    [debouncedSearch, providerSlug, region, category, genre, year, rating]
   );
 
   const loadInitial = useCallback(async () => {
@@ -150,7 +161,7 @@ export function TvShowsClient() {
     }
 
     const effectiveRegion = providerSlug ? region : "global";
-    const resKey = `tv:res:${providerSlug}:${effectiveRegion}:${category}:${genre}:${year}:${rating}`;
+    const resKey = `tv:res:${providerSlug}:${effectiveRegion}:${category}:${genre}:${year}:${rating}:${debouncedSearch.toLowerCase()}`;
     const cached = getViewCache<TvResultSnap>(resKey);
     if (cached) {
       setItems(cached.items);
@@ -188,7 +199,7 @@ export function TvShowsClient() {
     } finally {
       if (token === tokenRef.current) setLoading(false);
     }
-  }, [hasTmdb, providerSlug, region, category, genre, year, rating, fetchTvPage]);
+  }, [hasTmdb, providerSlug, region, category, genre, year, rating, debouncedSearch, fetchTvPage]);
 
   useEffect(() => {
     Promise.resolve().then(() => loadInitial());
@@ -199,7 +210,7 @@ export function TvShowsClient() {
     const nextPage = page + 1;
     const token = tokenRef.current;
     const effectiveRegion = providerSlug ? region : "global";
-    const resKey = `tv:res:${providerSlug}:${effectiveRegion}:${category}:${genre}:${year}:${rating}`;
+    const resKey = `tv:res:${providerSlug}:${effectiveRegion}:${category}:${genre}:${year}:${rating}:${debouncedSearch.toLowerCase()}`;
 
     setLoadingMore(true);
     setLoadMoreError(null);
@@ -237,6 +248,7 @@ export function TvShowsClient() {
     genre,
     year,
     rating,
+    debouncedSearch,
     fetchTvPage,
   ]);
 
@@ -252,6 +264,18 @@ export function TvShowsClient() {
   };
 
   const activePlatform = OTT_PLATFORMS.find((p) => p.slug === providerSlug);
+  const hasActiveFilters = Boolean(
+    search || providerSlug || genre || year || rating || category !== "popular"
+  );
+
+  const handleResetFilters = () => {
+    setSearch("");
+    setCategory("popular");
+    setGenre("");
+    setYear("");
+    setRating("");
+    if (providerSlug) handleProviderChange("");
+  };
 
   return (
     <div className="screen-container">
@@ -262,6 +286,13 @@ export function TvShowsClient() {
       </div>
 
       <div className="filter-bar">
+        <FilterSearchInput
+          id="tv-search"
+          value={search}
+          placeholder="Search TV shows…"
+          onChange={setSearch}
+        />
+
         <div className="filter-group">
           <label htmlFor="tv-platform">Platform</label>
           <select
@@ -343,6 +374,16 @@ export function TvShowsClient() {
             <option value="8">8.0+ ★</option>
           </select>
         </div>
+
+        {hasActiveFilters && (
+          <button
+            type="button"
+            className="filter-reset-btn"
+            onClick={handleResetFilters}
+          >
+            Clear
+          </button>
+        )}
       </div>
 
       {!hasTmdb ? (

@@ -2,13 +2,14 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { FilterSearchInput } from "@/components/FilterSearchInput";
 import { InfiniteScrollSentinel } from "@/components/InfiniteScrollSentinel";
 import { MovieCard } from "@/components/MovieCard";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
-import { discoverMovies, getMovieGenres } from "@/lib/api/tmdb";
+import { discoverMovies, getMovieGenres, searchMovies } from "@/lib/api/tmdb";
 import { hasValidTmdbKey } from "@/lib/config";
 import { appendUniqueMedia } from "@/lib/format";
-import { useCurrentYear } from "@/lib/hooks";
+import { useCurrentYear, useDebouncedValue } from "@/lib/hooks";
 import {
   detectDefaultRegion,
   getPlatformProviderId,
@@ -26,6 +27,7 @@ interface MoviesFiltersSnap {
   year: string;
   rating: string;
   sort: string;
+  search: string;
   genres: GenreItem[];
 }
 
@@ -49,9 +51,10 @@ export function MoviesClient() {
   const initialYear = savedUi?.year || "";
   const initialRating = savedUi?.rating || "";
   const initialSort = savedUi?.sort || "popularity.desc";
+  const initialSearch = savedUi?.search || "";
   const effectiveInitRegion = initialProvider ? initialRegion : "global";
 
-  const initialResKey = `movies:res:${initialProvider}:${effectiveInitRegion}:${initialGenre}:${initialYear}:${initialRating}:${initialSort}`;
+  const initialResKey = `movies:res:${initialProvider}:${effectiveInitRegion}:${initialGenre}:${initialYear}:${initialRating}:${initialSort}:${initialSearch.trim().toLowerCase()}`;
   const initialRes = getViewCache<MoviesResultSnap>(initialResKey);
 
   const [genres, setGenres] = useState<GenreItem[]>(() => savedUi?.genres || []);
@@ -61,6 +64,8 @@ export function MoviesClient() {
   const [year, setYear] = useState(initialYear);
   const [rating, setRating] = useState(initialRating);
   const [sort, setSort] = useState(initialSort);
+  const [search, setSearch] = useState(initialSearch);
+  const debouncedSearch = useDebouncedValue(search, 350).trim();
 
   const [page, setPage] = useState(initialRes?.page || 1);
   const [totalPages, setTotalPages] = useState(initialRes?.totalPages || 1);
@@ -104,12 +109,17 @@ export function MoviesClient() {
       year,
       rating,
       sort,
+      search,
       genres,
     });
-  }, [providerSlug, region, genre, year, rating, sort, genres]);
+  }, [providerSlug, region, genre, year, rating, sort, search, genres]);
 
   const fetchMoviesPage = useCallback(
     async (targetPage: number) => {
+      if (debouncedSearch) {
+        return searchMovies(debouncedSearch, targetPage);
+      }
+
       const platform = OTT_PLATFORMS.find((p) => p.slug === providerSlug);
       const queryRegion = platform ? getPlatformQueryRegion(platform, region) : "";
       const watchProvider = platform
@@ -126,7 +136,7 @@ export function MoviesClient() {
         watchRegion: queryRegion,
       });
     },
-    [providerSlug, region, genre, year, rating, sort]
+    [debouncedSearch, providerSlug, region, genre, year, rating, sort]
   );
 
   const loadInitial = useCallback(async () => {
@@ -136,7 +146,7 @@ export function MoviesClient() {
     }
 
     const effectiveRegion = providerSlug ? region : "global";
-    const resKey = `movies:res:${providerSlug}:${effectiveRegion}:${genre}:${year}:${rating}:${sort}`;
+    const resKey = `movies:res:${providerSlug}:${effectiveRegion}:${genre}:${year}:${rating}:${sort}:${debouncedSearch.toLowerCase()}`;
     const cached = getViewCache<MoviesResultSnap>(resKey);
     if (cached) {
       setItems(cached.items);
@@ -174,7 +184,7 @@ export function MoviesClient() {
     } finally {
       if (token === tokenRef.current) setLoading(false);
     }
-  }, [hasTmdb, providerSlug, region, genre, year, rating, sort, fetchMoviesPage]);
+  }, [hasTmdb, providerSlug, region, genre, year, rating, sort, debouncedSearch, fetchMoviesPage]);
 
   useEffect(() => {
     Promise.resolve().then(() => loadInitial());
@@ -185,7 +195,7 @@ export function MoviesClient() {
     const nextPage = page + 1;
     const token = tokenRef.current;
     const effectiveRegion = providerSlug ? region : "global";
-    const resKey = `movies:res:${providerSlug}:${effectiveRegion}:${genre}:${year}:${rating}:${sort}`;
+    const resKey = `movies:res:${providerSlug}:${effectiveRegion}:${genre}:${year}:${rating}:${sort}:${debouncedSearch.toLowerCase()}`;
 
     setLoadingMore(true);
     setLoadMoreError(null);
@@ -223,6 +233,7 @@ export function MoviesClient() {
     year,
     rating,
     sort,
+    debouncedSearch,
     fetchMoviesPage,
   ]);
 
@@ -238,6 +249,18 @@ export function MoviesClient() {
   };
 
   const activePlatform = OTT_PLATFORMS.find((p) => p.slug === providerSlug);
+  const hasActiveFilters = Boolean(
+    search || providerSlug || genre || year || rating || sort !== "popularity.desc"
+  );
+
+  const handleResetFilters = () => {
+    setSearch("");
+    setGenre("");
+    setYear("");
+    setRating("");
+    setSort("popularity.desc");
+    if (providerSlug) handleProviderChange("");
+  };
 
   return (
     <div className="screen-container">
@@ -248,6 +271,13 @@ export function MoviesClient() {
       </div>
 
       <div className="filter-bar">
+        <FilterSearchInput
+          id="movie-search"
+          value={search}
+          placeholder="Search movies…"
+          onChange={setSearch}
+        />
+
         <div className="filter-group">
           <label htmlFor="movie-platform">Platform</label>
           <select
@@ -327,6 +357,16 @@ export function MoviesClient() {
             <option value="primary_release_date.desc">Newest</option>
           </select>
         </div>
+
+        {hasActiveFilters && (
+          <button
+            type="button"
+            className="filter-reset-btn"
+            onClick={handleResetFilters}
+          >
+            Clear
+          </button>
+        )}
       </div>
 
       {!hasTmdb ? (

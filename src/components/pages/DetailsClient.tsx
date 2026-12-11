@@ -204,20 +204,22 @@ export function DetailsClient() {
     progress && !progress.completed && progress.currentTime > 0
   );
   const playLabel = hasResume
-    ? `Resume (${formatTime(progress!.currentTime)})`
-    : "Play";
+    ? `Resume (${formatTime(progress!.currentTime)}) in Same Window`
+    : "Play in Same Window";
 
   const launchPlayer = (
     season?: number,
     episode?: number,
     epTitle?: string,
-    epProg?: EpisodeProgressRecord | HistoryRecord | null
+    epProg?: EpisodeProgressRecord | HistoryRecord | null,
+    mode: "embed" | "new-tab" = "embed"
   ) => {
     openPlayer(item, {
       season: season || progress?.season || 1,
       episode: episode || progress?.episode || 1,
       episodeTitle: epTitle || "",
       startTime: epProg ? epProg.currentTime : progress ? progress.currentTime : 0,
+      mode,
       onClose: () => {
         loadDetails(true);
       },
@@ -407,12 +409,30 @@ export function DetailsClient() {
                     progress?.season || 1,
                     progress?.episode || 1,
                     "",
-                    progress
+                    progress,
+                    "embed"
                   )
                 }
               >
                 <PlayIcon size={15} />
                 <span>{playLabel}</span>
+              </button>
+
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() =>
+                  launchPlayer(
+                    progress?.season || 1,
+                    progress?.episode || 1,
+                    "",
+                    progress,
+                    "new-tab"
+                  )
+                }
+              >
+                <ExternalLinkIcon size={15} />
+                <span>Open in New Tab</span>
               </button>
 
               {item.trailerKey && (

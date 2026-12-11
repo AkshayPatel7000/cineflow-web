@@ -1,12 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { FilterSearchInput } from "@/components/FilterSearchInput";
 import { InfiniteScrollSentinel } from "@/components/InfiniteScrollSentinel";
 import { MovieCard } from "@/components/MovieCard";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { discoverAnime, getAnimeGenres } from "@/lib/api/anilist";
 import { appendUniqueMedia } from "@/lib/format";
-import { useCurrentYear } from "@/lib/hooks";
+import { useCurrentYear, useDebouncedValue } from "@/lib/hooks";
 import type { MediaItem } from "@/lib/types";
 import { getViewCache, setViewCache } from "@/lib/view-cache";
 
@@ -14,6 +15,7 @@ interface AnimeUiSnap {
   genre: string;
   year: string;
   sort: string;
+  search: string;
   genres: string[];
 }
 
@@ -28,13 +30,16 @@ export function AnimeClient() {
   const initialGenre = savedUi?.genre || "";
   const initialYear = savedUi?.year || "";
   const initialSort = savedUi?.sort || "TRENDING_DESC";
-  const initialResKey = `anime:res:${initialGenre}:${initialYear}:${initialSort}`;
+  const initialSearch = savedUi?.search || "";
+  const initialResKey = `anime:res:${initialGenre}:${initialYear}:${initialSort}:${initialSearch.trim().toLowerCase()}`;
   const initialRes = getViewCache<AnimeResSnap>(initialResKey);
 
   const [genres, setGenres] = useState<string[]>(() => savedUi?.genres || []);
   const [genre, setGenre] = useState(initialGenre);
   const [year, setYear] = useState(initialYear);
   const [sort, setSort] = useState(initialSort);
+  const [search, setSearch] = useState(initialSearch);
+  const debouncedSearch = useDebouncedValue(search, 350).trim();
 
   const [page, setPage] = useState(initialRes?.page || 1);
   const [hasNextPage, setHasNextPage] = useState(initialRes?.hasNextPage || false);
@@ -56,11 +61,11 @@ export function AnimeClient() {
   }, [genres.length]);
 
   useEffect(() => {
-    setViewCache<AnimeUiSnap>("anime:ui", { genre, year, sort, genres });
-  }, [genre, year, sort, genres]);
+    setViewCache<AnimeUiSnap>("anime:ui", { genre, year, sort, search, genres });
+  }, [genre, year, sort, search, genres]);
 
   const loadInitial = useCallback(async () => {
-    const resKey = `anime:res:${genre}:${year}:${sort}`;
+    const resKey = `anime:res:${genre}:${year}:${sort}:${debouncedSearch.toLowerCase()}`;
     const cached = getViewCache<AnimeResSnap>(resKey);
     if (cached) {
       setItems(cached.items);
@@ -80,12 +85,15 @@ export function AnimeClient() {
     setLoadMoreError(null);
 
     try {
+      const effectiveSort =
+        debouncedSearch && sort === "TRENDING_DESC" ? "SEARCH_MATCH" : sort;
       const data = await discoverAnime({
         page: 1,
         perPage: 24,
         genre: genre || undefined,
         year: year ? Number(year) : undefined,
-        sort,
+        sort: effectiveSort,
+        search: debouncedSearch || undefined,
       });
       if (token !== tokenRef.current) return;
       const nextItems = data.results || [];
@@ -104,7 +112,7 @@ export function AnimeClient() {
     } finally {
       if (token === tokenRef.current) setLoading(false);
     }
-  }, [genre, year, sort]);
+  }, [genre, year, sort, debouncedSearch]);
 
   useEffect(() => {
     Promise.resolve().then(() => loadInitial());
@@ -114,18 +122,21 @@ export function AnimeClient() {
     if (loading || loadingMore || !hasNextPage) return;
     const nextPage = page + 1;
     const token = tokenRef.current;
-    const resKey = `anime:res:${genre}:${year}:${sort}`;
+    const resKey = `anime:res:${genre}:${year}:${sort}:${debouncedSearch.toLowerCase()}`;
 
     setLoadingMore(true);
     setLoadMoreError(null);
 
     try {
+      const effectiveSort =
+        debouncedSearch && sort === "TRENDING_DESC" ? "SEARCH_MATCH" : sort;
       const data = await discoverAnime({
         page: nextPage,
         perPage: 24,
         genre: genre || undefined,
         year: year ? Number(year) : undefined,
-        sort,
+        sort: effectiveSort,
+        search: debouncedSearch || undefined,
       });
       if (token !== tokenRef.current) return;
       const nextHasNext = Boolean(data.pageInfo?.hasNextPage);
@@ -146,7 +157,18 @@ export function AnimeClient() {
     } finally {
       if (token === tokenRef.current) setLoadingMore(false);
     }
-  }, [loading, loadingMore, hasNextPage, page, genre, year, sort]);
+  }, [loading, loadingMore, hasNextPage, page, genre, year, sort, debouncedSearch]);
+
+  const hasActiveFilters = Boolean(
+    search || genre || year || sort !== "TRENDING_DESC"
+  );
+
+  const handleResetFilters = () => {
+    setSearch("");
+    setGenre("");
+    setYear("");
+    setSort("TRENDING_DESC");
+  };
 
   return (
     <div className="screen-container">
@@ -155,6 +177,13 @@ export function AnimeClient() {
       </div>
 
       <div className="filter-bar">
+        <FilterSearchInput
+          id="anime-search"
+          value={search}
+          placeholder="Search anime…"
+          onChange={setSearch}
+        />
+
         <div className="filter-group">
           <label htmlFor="anime-genre">Genre</label>
           <select
@@ -202,6 +231,16 @@ export function AnimeClient() {
             <option value="SCORE_DESC">Top Rated</option>
           </select>
         </div>
+
+        {hasActiveFilters && (
+          <button
+            type="button"
+            className="filter-reset-btn"
+            onClick={handleResetFilters}
+          >
+            Clear
+          </button>
+        )}
       </div>
 
       {loading ? (

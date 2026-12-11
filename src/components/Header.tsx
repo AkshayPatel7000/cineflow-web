@@ -36,6 +36,21 @@ const MOBILE_BOTTOM_TABS = [
   { href: "/watchlist", label: "My List", Icon: BookmarkIcon },
 ];
 
+function BrandLogo() {
+  return (
+    <Link href="/" className="brand">
+      <img
+        src="/icon-192.png"
+        alt=""
+        width={34}
+        height={34}
+        className="brand-mark"
+      />
+      <span>CINEFLOW</span>
+    </Link>
+  );
+}
+
 function HeaderInner() {
   const pathname = usePathname();
   const { online } = useCineFlow();
@@ -48,10 +63,7 @@ function HeaderInner() {
   return (
     <>
       <header className="topbar">
-        <Link href="/" className="brand">
-          <span className="brand-mark">C</span>
-          <span>CINEFLOW</span>
-        </Link>
+        <BrandLogo />
 
         <nav className="main-nav" aria-label="Main navigation">
           {DESKTOP_NAV_ITEMS.map(({ href, label, Icon }) => {
@@ -137,10 +149,7 @@ function HeaderInner() {
 function HeaderFallback() {
   return (
     <header className="topbar">
-      <Link href="/" className="brand">
-        <span className="brand-mark">C</span>
-        <span>CINEFLOW</span>
-      </Link>
+      <BrandLogo />
       <nav className="main-nav" aria-label="Main navigation">
         {DESKTOP_NAV_ITEMS.map(({ href, label, Icon }) => (
           <Link key={href} href={href} className="nav-item">

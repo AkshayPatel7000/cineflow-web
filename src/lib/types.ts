@@ -198,5 +198,6 @@ export interface PlayOptions {
   startTime?: number;
   audio?: "sub" | "dub";
   autoplay?: boolean;
+  mode?: "embed" | "new-tab";
   onClose?: () => void;
 }
