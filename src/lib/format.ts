@@ -227,6 +227,14 @@ export function normalizeItem(
     cast: item?.cast || cast,
     director: item?.director || directorObj?.name || creatorObj?.name || "",
     studios: item?.studios_list || (Array.isArray(item?.studios) ? item.studios : rawStudios),
+    homepage: item?.homepage || "",
+    siteUrl: item?.siteUrl || "",
+    watchProviders: item?.["watch/providers"]?.results || item?.watchProviders || undefined,
+    streamingLinks: Array.isArray(item?.externalLinks)
+      ? item.externalLinks
+      : Array.isArray(item?.streamingLinks)
+      ? item.streamingLinks
+      : undefined,
     seasons: item?.seasons || null,
     genres: item?.genres || item?.genre_ids || [],
     recommendations: item?.recommendations,

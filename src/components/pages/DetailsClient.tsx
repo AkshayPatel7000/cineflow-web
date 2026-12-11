@@ -12,6 +12,7 @@ import {
   CheckIcon,
   ClockIcon,
   CloseIcon,
+  ExternalLinkIcon,
   PlayIcon,
   PlusIcon,
   StarIcon,
@@ -25,6 +26,11 @@ import { getMovieDetails, getTvDetails, normalizeTmdbItem } from "@/lib/api/tmdb
 import { hasValidTmdbKey } from "@/lib/config";
 import { formatRating, formatTime, formatYear } from "@/lib/format";
 import { getProgress } from "@/lib/history";
+import {
+  collectRegionProviders,
+  detectDefaultRegion,
+  getRegionDisplayName,
+} from "@/lib/ott";
 import type {
   EpisodeProgressRecord,
   HistoryRecord,
@@ -75,6 +81,7 @@ export function DetailsClient() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [trailerOpen, setTrailerOpen] = useState(false);
+  const [selectedRegion, setSelectedRegion] = useState<string>("");
 
   const loadDetails = useCallback(async () => {
     if (!id) {
@@ -109,6 +116,19 @@ export function DetailsClient() {
       setItem(detailed);
       setSaved(Boolean(isSaved));
       setProgress(prog);
+
+      const availableRegions = detailed.watchProviders
+        ? Object.keys(detailed.watchProviders)
+        : [];
+      if (availableRegions.length > 0) {
+        setSelectedRegion((prev) =>
+          prev && availableRegions.includes(prev)
+            ? prev
+            : detectDefaultRegion(availableRegions)
+        );
+      } else {
+        setSelectedRegion("");
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load details.");
     } finally {
@@ -226,6 +246,36 @@ export function DetailsClient() {
   if (item.originalLanguage) {
     facts.push({ label: "Language", value: item.originalLanguage });
   }
+
+  const availableRegions = item.watchProviders
+    ? Object.keys(item.watchProviders).sort((a, b) =>
+        getRegionDisplayName(a).localeCompare(getRegionDisplayName(b))
+      )
+    : [];
+  const activeRegion =
+    selectedRegion && item.watchProviders?.[selectedRegion]
+      ? selectedRegion
+      : availableRegions[0] || "";
+  const activeRegionData = activeRegion
+    ? item.watchProviders?.[activeRegion]
+    : undefined;
+  const tmdbProviders = collectRegionProviders(
+    activeRegionData,
+    item.title,
+    item.homepage
+  );
+
+  const animeStreamingLinks = (item.streamingLinks || []).filter(
+    (l) => l && l.url && l.type === "STREAMING"
+  );
+  const animeInfoSite = (item.streamingLinks || []).find(
+    (l) => l && l.url && l.site === "Official Site"
+  );
+  const showOttSection =
+    tmdbProviders.length > 0 ||
+    animeStreamingLinks.length > 0 ||
+    Boolean(item.homepage) ||
+    Boolean(activeRegionData?.link);
 
   return (
     <div className="details-screen">
@@ -359,6 +409,160 @@ export function DetailsClient() {
             </div>
           </div>
         </div>
+
+        {showOttSection && (
+          <section className="ott-section" aria-label="Where to watch on original OTT platforms">
+            <div className="ott-header">
+              <div className="ott-title-group">
+                <h2 className="ott-title">Where to Watch (OTT Platforms)</h2>
+                <p className="ott-subtitle">
+                  {item.mediaType === "anime"
+                    ? "Official streaming platforms from AniList"
+                    : "Streaming, rent & buy availability via TMDB / JustWatch"}
+                </p>
+              </div>
+
+              {availableRegions.length > 0 && (
+                <div className="ott-header-actions">
+                  <label htmlFor="ott-region" className="text-muted" style={{ fontSize: "12px", textTransform: "uppercase", letterSpacing: "1px", fontWeight: 700 }}>
+                    Region
+                  </label>
+                  <select
+                    id="ott-region"
+                    className="ott-region-select"
+                    value={activeRegion}
+                    onChange={(e) => setSelectedRegion(e.target.value)}
+                  >
+                    {availableRegions.map((code) => (
+                      <option key={code} value={code}>
+                        {getRegionDisplayName(code)} ({code})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            {item.mediaType === "anime" && animeStreamingLinks.length > 0 && (
+              <div className="ott-providers-grid">
+                {animeStreamingLinks.map((link, idx) => (
+                  <a
+                    key={link.id ?? `${link.site}-${idx}`}
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ott-provider-card"
+                  >
+                    <div className="ott-provider-logo">
+                      {link.icon ? (
+                        <Image
+                          unoptimized
+                          src={link.icon}
+                          alt={link.site}
+                          fill
+                          sizes="36px"
+                          style={{ objectFit: "cover" }}
+                        />
+                      ) : (
+                        <span>{link.site.charAt(0)}</span>
+                      )}
+                    </div>
+                    <div className="ott-provider-info">
+                      <span className="ott-provider-name">{link.site}</span>
+                      <span className="ott-provider-kind">Stream</span>
+                    </div>
+                    <ExternalLinkIcon size={14} className="ott-provider-ext" />
+                  </a>
+                ))}
+              </div>
+            )}
+
+            {item.mediaType !== "anime" && tmdbProviders.length > 0 && (
+              <div className="ott-providers-grid">
+                {tmdbProviders.map((prov) => (
+                  <a
+                    key={`${prov.id}-${prov.kind}`}
+                    href={prov.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ott-provider-card"
+                    title={
+                      prov.isDirectHomepage
+                        ? `Open directly on ${prov.name}`
+                        : `Find on ${prov.name}`
+                    }
+                  >
+                    <div className="ott-provider-logo">
+                      {prov.logoPath ? (
+                        <Image
+                          unoptimized
+                          src={tmdbImageUrl(prov.logoPath, "w92")}
+                          alt={prov.name}
+                          fill
+                          sizes="36px"
+                          style={{ objectFit: "cover" }}
+                        />
+                      ) : (
+                        <span>{prov.name.charAt(0)}</span>
+                      )}
+                    </div>
+                    <div className="ott-provider-info">
+                      <span className="ott-provider-name">{prov.name}</span>
+                      <span className="ott-provider-kind">
+                        {prov.isDirectHomepage ? `${prov.kind} · Direct` : prov.kind}
+                      </span>
+                    </div>
+                    <ExternalLinkIcon size={14} className="ott-provider-ext" />
+                  </a>
+                ))}
+              </div>
+            )}
+
+            {item.mediaType !== "anime" && tmdbProviders.length === 0 && availableRegions.length > 0 && (
+              <p className="ott-subtitle">
+                No streaming, rent, or buy providers listed in {getRegionDisplayName(activeRegion)}. Try another region above.
+              </p>
+            )}
+
+            {(activeRegionData?.link || item.homepage || animeInfoSite?.url || item.siteUrl) && (
+              <div className="ott-footer-links">
+                {activeRegionData?.link && (
+                  <a
+                    href={activeRegionData.link}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ott-text-link"
+                  >
+                    <span>All Watch Options ({activeRegion})</span>
+                    <ExternalLinkIcon size={13} />
+                  </a>
+                )}
+                {(item.homepage || animeInfoSite?.url) && (
+                  <a
+                    href={item.homepage || animeInfoSite?.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ott-text-link"
+                  >
+                    <span>Official Website</span>
+                    <ExternalLinkIcon size={13} />
+                  </a>
+                )}
+                {item.siteUrl && (
+                  <a
+                    href={item.siteUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ott-text-link"
+                  >
+                    <span>View on AniList</span>
+                    <ExternalLinkIcon size={13} />
+                  </a>
+                )}
+              </div>
+            )}
+          </section>
+        )}
 
         {(item.mediaType === "tv" || item.mediaType === "anime") && (
           <EpisodeList

@@ -24,7 +24,9 @@ const MEDIA_FIELDS = `
 
 const DETAILS_FIELDS = `
   ${MEDIA_FIELDS}
+  siteUrl
   studios(isMain: true) { nodes { id name } }
+  externalLinks { id url site type color icon }
   streamingEpisodes { title thumbnail url }
   recommendations(perPage: 10, sort: RATING_DESC) {
     nodes {
@@ -242,7 +244,7 @@ export async function getAnimeDetails(id: string | number): Promise<MediaItem> {
   const data = await graphql<{ Media?: any }>(
     DETAILS_QUERY,
     { id: numericId },
-    `anilist:anime:${numericId}`,
+    `anilist:anime:v2:${numericId}`,
     "details"
   );
   if (!data?.Media) throw new Error("Anime not found");

@@ -15,6 +15,31 @@ export interface CastMember {
   profilePath?: string | null;
 }
 
+export interface WatchProviderEntry {
+  provider_id: number;
+  provider_name: string;
+  logo_path?: string | null;
+  display_priority?: number;
+}
+
+export interface WatchProviderRegion {
+  link?: string;
+  flatrate?: WatchProviderEntry[];
+  free?: WatchProviderEntry[];
+  ads?: WatchProviderEntry[];
+  rent?: WatchProviderEntry[];
+  buy?: WatchProviderEntry[];
+}
+
+export interface ExternalStreamingLink {
+  id?: number;
+  url: string;
+  site: string;
+  type?: string;
+  color?: string | null;
+  icon?: string | null;
+}
+
 export interface EpisodeData {
   id?: number;
   episode_number: number;
@@ -75,6 +100,10 @@ export interface MediaItem {
   cast?: CastMember[];
   director?: string;
   studios?: string[];
+  homepage?: string;
+  siteUrl?: string;
+  watchProviders?: Record<string, WatchProviderRegion>;
+  streamingLinks?: ExternalStreamingLink[];
   seasons?: SeasonSummary[] | null;
   genres?: Array<GenreItem | string | number>;
   recommendations?: MediaItem[];

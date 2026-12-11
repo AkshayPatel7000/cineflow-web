@@ -189,8 +189,8 @@ export async function searchMovies(
 
 export async function getMovieDetails(id: string | number): Promise<MediaItem> {
   const data = await request(`/movie/${encodeURIComponent(String(id))}`, {
-    params: { append_to_response: "credits,videos,similar" },
-    cacheKey: `tmdb:movie:${id}`,
+    params: { append_to_response: "credits,videos,similar,watch/providers" },
+    cacheKey: `tmdb:movie:v2:${id}`,
     ttlKind: "details",
   });
   return normalizeTmdbItem(data, "movie");
@@ -266,8 +266,8 @@ export async function searchTv(
 
 export async function getTvDetails(id: string | number): Promise<MediaItem> {
   const data = await request(`/tv/${encodeURIComponent(String(id))}`, {
-    params: { append_to_response: "credits,videos,similar" },
-    cacheKey: `tmdb:tv:${id}`,
+    params: { append_to_response: "credits,videos,similar,watch/providers" },
+    cacheKey: `tmdb:tv:v2:${id}`,
     ttlKind: "details",
   });
   return normalizeTmdbItem(data, "tv");
