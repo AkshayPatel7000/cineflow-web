@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Newsreader } from "next/font/google";
+import { AmbientBackground } from "@/components/AmbientBackground";
 import { CineFlowProvider } from "@/components/CineFlowProvider";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -112,6 +113,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body data-theme="cinematic">
         <CineFlowProvider>
           <div className="app-shell">
+            <AmbientBackground />
             <Header />
             <main className="app-main">{children}</main>
             <Footer />

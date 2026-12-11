@@ -170,10 +170,170 @@ a {
 
 /* App Shell */
 .app-shell {
+  position: relative;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
-  background-color: var(--bg);
+  background-color: transparent;
+}
+
+.app-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 68% 52% at 12% 4%, rgba(214, 184, 138, 0.095) 0%, transparent 62%),
+    radial-gradient(ellipse 62% 50% at 88% 12%, rgba(68, 102, 168, 0.12) 0%, transparent 60%),
+    radial-gradient(ellipse 70% 55% at 50% 96%, rgba(114, 76, 134, 0.085) 0%, transparent 62%),
+    linear-gradient(180deg, rgba(16, 19, 27, 0.55) 0%, rgba(11, 12, 15, 0.92) 100%);
+  animation: ambientShift 22s ease-in-out infinite alternate;
+}
+
+[data-theme="amoled"] .app-shell::before {
+  background:
+    radial-gradient(ellipse 65% 48% at 15% 6%, rgba(214, 184, 138, 0.05) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 48% at 86% 14%, rgba(58, 86, 145, 0.06) 0%, transparent 58%);
+}
+
+[data-theme="slate"] .app-shell::before {
+  background:
+    radial-gradient(ellipse 68% 52% at 14% 6%, rgba(214, 184, 138, 0.1) 0%, transparent 62%),
+    radial-gradient(ellipse 64% 52% at 86% 14%, rgba(74, 118, 188, 0.16) 0%, transparent 60%),
+    radial-gradient(ellipse 70% 55% at 50% 96%, rgba(92, 112, 168, 0.1) 0%, transparent 62%);
+}
+
+@keyframes ambientShift {
+  0% {
+    opacity: 0.92;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.04) translate3d(0, -10px, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell::before,
+  .ambient-orb,
+  .ambient-particle {
+    animation: none !important;
+  }
+}
+
+/* Animated Ambient Orbs & Floating Particles */
+.ambient-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.ambient-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  will-change: transform;
+}
+
+.ambient-orb-gold {
+  top: -12%;
+  left: -8%;
+  width: clamp(320px, 42vw, 620px);
+  height: clamp(320px, 42vw, 620px);
+  background: radial-gradient(circle, rgba(214, 184, 138, 0.16) 0%, rgba(214, 184, 138, 0) 70%);
+  animation: orbFloatA 18s ease-in-out infinite alternate;
+}
+
+.ambient-orb-sapphire {
+  top: 18%;
+  right: -10%;
+  width: clamp(340px, 45vw, 680px);
+  height: clamp(340px, 45vw, 680px);
+  background: radial-gradient(circle, rgba(72, 112, 188, 0.18) 0%, rgba(72, 112, 188, 0) 70%);
+  animation: orbFloatB 22s ease-in-out infinite alternate;
+}
+
+.ambient-orb-plum {
+  bottom: -16%;
+  left: 28%;
+  width: clamp(300px, 40vw, 580px);
+  height: clamp(300px, 40vw, 580px);
+  background: radial-gradient(circle, rgba(132, 82, 156, 0.14) 0%, rgba(132, 82, 156, 0) 70%);
+  animation: orbFloatC 25s ease-in-out infinite alternate;
+}
+
+[data-theme="amoled"] .ambient-orb {
+  opacity: 0.55;
+}
+
+@keyframes orbFloatA {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(9vw, 8vh, 0) scale(1.12);
+  }
+}
+
+@keyframes orbFloatB {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(-10vw, 10vh, 0) scale(1.1);
+  }
+}
+
+@keyframes orbFloatC {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(6vw, -9vh, 0) scale(1.14);
+  }
+}
+
+.ambient-particles {
+  position: absolute;
+  inset: 0;
+}
+
+.ambient-particle {
+  position: absolute;
+  bottom: -12px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #f1dfbe 0%, #d6b88a 55%, transparent 100%);
+  box-shadow: 0 0 8px rgba(214, 184, 138, 0.45);
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: particleRise linear infinite;
+}
+
+@keyframes particleRise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.8);
+    opacity: 0;
+  }
+  15% {
+    opacity: var(--particle-opacity, 0.3);
+  }
+  80% {
+    opacity: var(--particle-opacity, 0.3);
+  }
+  100% {
+    transform: translate3d(24px, -108vh, 0) scale(1.15);
+    opacity: 0;
+  }
+}
+
+.app-main,
+.app-footer {
+  position: relative;
+  z-index: 1;
 }
 
 .app-main {
@@ -193,9 +353,9 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 24px;
-  background: rgba(11, 12, 15, 0.88);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(11, 12, 15, 0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border-bottom: 1px solid var(--border-subtle);
 }
 
