@@ -16,25 +16,54 @@ import {
   OTT_PLATFORMS,
 } from "@/lib/ott";
 import type { GenreItem, MediaItem } from "@/lib/types";
+import { getViewCache, setViewCache } from "@/lib/view-cache";
+
+interface MoviesFiltersSnap {
+  providerSlug: string;
+  region: string;
+  genre: string;
+  year: string;
+  rating: string;
+  sort: string;
+  page: number;
+  genres: GenreItem[];
+}
+
+interface MoviesResultSnap {
+  items: MediaItem[];
+  totalPages: number;
+}
 
 export function MoviesClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
-  const initialProvider = searchParams.get("provider") || "";
-  const initialRegion = searchParams.get("region") || "";
+  const urlProvider = searchParams.get("provider") || "";
+  const urlRegion = searchParams.get("region") || "";
+  const savedUi = getViewCache<MoviesFiltersSnap>("movies:ui");
 
-  const [genres, setGenres] = useState<GenreItem[]>([]);
+  const initialProvider = urlProvider || savedUi?.providerSlug || "";
+  const initialRegion = urlRegion || savedUi?.region || "IN";
+  const initialGenre = savedUi?.genre || "";
+  const initialYear = savedUi?.year || "";
+  const initialRating = savedUi?.rating || "";
+  const initialSort = savedUi?.sort || "popularity.desc";
+  const initialPage = urlProvider && urlProvider !== savedUi?.providerSlug ? 1 : savedUi?.page || 1;
+
+  const initialResKey = `movies:res:${initialProvider}:${initialRegion}:${initialGenre}:${initialYear}:${initialRating}:${initialSort}:${initialPage}`;
+  const initialRes = getViewCache<MoviesResultSnap>(initialResKey);
+
+  const [genres, setGenres] = useState<GenreItem[]>(() => savedUi?.genres || []);
   const [providerSlug, setProviderSlug] = useState(initialProvider);
-  const [region, setRegion] = useState(initialRegion || "IN");
-  const [genre, setGenre] = useState("");
-  const [year, setYear] = useState("");
-  const [rating, setRating] = useState("");
-  const [sort, setSort] = useState("popularity.desc");
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [items, setItems] = useState<MediaItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [region, setRegion] = useState(initialRegion);
+  const [genre, setGenre] = useState(initialGenre);
+  const [year, setYear] = useState(initialYear);
+  const [rating, setRating] = useState(initialRating);
+  const [sort, setSort] = useState(initialSort);
+  const [page, setPage] = useState(initialPage);
+  const [totalPages, setTotalPages] = useState(initialRes?.totalPages || 1);
+  const [items, setItems] = useState<MediaItem[]>(() => initialRes?.items || []);
+  const [loading, setLoading] = useState(!initialRes);
   const [error, setError] = useState<string | null>(null);
 
   const hasTmdb = hasValidTmdbKey();
@@ -42,31 +71,56 @@ export function MoviesClient() {
   const years = Array.from({ length: currentYear - 1979 }, (_, i) => currentYear - i);
 
   useEffect(() => {
-    const p = searchParams.get("provider") || "";
-    const r = searchParams.get("region") || "";
-    Promise.resolve().then(() => {
-      setProviderSlug(p);
-      if (r) {
-        setRegion(r);
-      } else {
-        setRegion(detectDefaultRegion(OTT_FILTER_REGIONS.map((item) => item.code)));
+    if (!urlProvider && !urlRegion) {
+      if (!savedUi?.region) {
+        const detected = detectDefaultRegion(OTT_FILTER_REGIONS.map((item) => item.code));
+        Promise.resolve().then(() => setRegion(detected));
       }
+      return;
+    }
+    Promise.resolve().then(() => {
+      if (urlProvider) setProviderSlug(urlProvider);
+      if (urlRegion) setRegion(urlRegion);
       setPage(1);
     });
-  }, [searchParams]);
+  }, [urlProvider, urlRegion, savedUi?.region]);
 
   useEffect(() => {
-    if (!hasTmdb) return;
+    if (!hasTmdb || genres.length > 0) return;
     getMovieGenres()
       .then((list) => setGenres(list))
       .catch(() => setGenres([]));
-  }, [hasTmdb]);
+  }, [hasTmdb, genres.length]);
+
+  useEffect(() => {
+    setViewCache<MoviesFiltersSnap>("movies:ui", {
+      providerSlug,
+      region,
+      genre,
+      year,
+      rating,
+      sort,
+      page,
+      genres,
+    });
+  }, [providerSlug, region, genre, year, rating, sort, page, genres]);
 
   const loadResults = useCallback(async () => {
     if (!hasTmdb) {
       setLoading(false);
       return;
     }
+
+    const resKey = `movies:res:${providerSlug}:${region}:${genre}:${year}:${rating}:${sort}:${page}`;
+    const cached = getViewCache<MoviesResultSnap>(resKey);
+    if (cached) {
+      setItems(cached.items);
+      setTotalPages(cached.totalPages);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     try {
@@ -85,8 +139,14 @@ export function MoviesClient() {
         watchProvider,
         watchRegion: queryRegion,
       });
-      setItems(data.results || []);
-      setTotalPages(Math.min(data.total_pages || 1, 500));
+      const nextItems = data.results || [];
+      const nextTotalPages = Math.min(data.total_pages || 1, 500);
+      setViewCache<MoviesResultSnap>(resKey, {
+        items: nextItems,
+        totalPages: nextTotalPages,
+      });
+      setItems(nextItems);
+      setTotalPages(nextTotalPages);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load movies.");
     } finally {

@@ -7,6 +7,7 @@ import { formatBytes } from "@/lib/format";
 import { clearHistory } from "@/lib/history";
 import { estimateStorageUsage } from "@/lib/storage";
 import type { SubtitleSize, ThemeMode } from "@/lib/types";
+import { clearViewCache } from "@/lib/view-cache";
 import { clearWatchlist } from "@/lib/watchlist";
 
 const THEMES: ThemeMode[] = ["cinematic", "amoled", "slate"];
@@ -149,6 +150,7 @@ export function SettingsClient() {
                   confirmText: "Clear Cache",
                   onConfirm: async () => {
                     await clearAllCache();
+                    clearViewCache();
                     showToast("Metadata cache cleared.");
                   },
                 })

@@ -8,8 +8,17 @@ import { searchAnime } from "@/lib/api/anilist";
 import { searchMovies, searchTv } from "@/lib/api/tmdb";
 import { hasValidTmdbKey } from "@/lib/config";
 import type { MediaItem } from "@/lib/types";
+import { getViewCache, setViewCache } from "@/lib/view-cache";
 
 type SearchTab = "all" | "movie" | "tv" | "anime";
+
+interface SearchSnap {
+  query: string;
+  tab: SearchTab;
+  movies: MediaItem[];
+  tv: MediaItem[];
+  anime: MediaItem[];
+}
 
 function safeCall<T>(promise: Promise<T>, fallback: T): Promise<T> {
   return promise.catch(() => fallback);
@@ -18,17 +27,34 @@ function safeCall<T>(promise: Promise<T>, fallback: T): Promise<T> {
 export function SearchClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const initialQ = searchParams.get("q") || "";
+  const urlQ = searchParams.get("q") || "";
+  const savedSnap = getViewCache<SearchSnap>("search:last");
 
-  const [query, setQuery] = useState(initialQ);
-  const [tab, setTab] = useState<SearchTab>("all");
-  const [movies, setMovies] = useState<MediaItem[]>([]);
-  const [tv, setTv] = useState<MediaItem[]>([]);
-  const [anime, setAnime] = useState<MediaItem[]>([]);
+  const initialQuery = urlQ || savedSnap?.query || "";
+  const queryKey = initialQuery.trim().toLowerCase();
+  const cachedByQuery = queryKey
+    ? getViewCache<{ movies: MediaItem[]; tv: MediaItem[]; anime: MediaItem[] }>(
+        `search:res:${queryKey}`
+      )
+    : null;
+
+  const [query, setQuery] = useState(initialQuery);
+  const [tab, setTab] = useState<SearchTab>(() => savedSnap?.tab || "all");
+  const [movies, setMovies] = useState<MediaItem[]>(
+    () => cachedByQuery?.movies || []
+  );
+  const [tv, setTv] = useState<MediaItem[]>(() => cachedByQuery?.tv || []);
+  const [anime, setAnime] = useState<MediaItem[]>(
+    () => cachedByQuery?.anime || []
+  );
   const [loading, setLoading] = useState(false);
 
   const tokenRef = useRef(0);
   const hasTmdb = hasValidTmdbKey();
+
+  useEffect(() => {
+    setViewCache<SearchSnap>("search:last", { query, tab, movies, tv, anime });
+  }, [query, tab, movies, tv, anime]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -37,6 +63,23 @@ export function SearchClient() {
         setMovies([]);
         setTv([]);
         setAnime([]);
+        setLoading(false);
+      });
+      return;
+    }
+
+    const resKey = `search:res:${trimmed.toLowerCase()}`;
+    const cached = getViewCache<{
+      movies: MediaItem[];
+      tv: MediaItem[];
+      anime: MediaItem[];
+    }>(resKey);
+
+    if (cached) {
+      Promise.resolve().then(() => {
+        setMovies(cached.movies);
+        setTv(cached.tv);
+        setAnime(cached.anime);
         setLoading(false);
       });
       return;
@@ -57,9 +100,17 @@ export function SearchClient() {
       ]);
 
       if (token !== tokenRef.current) return;
-      setMovies(mRes.results || []);
-      setTv(tvRes.results || []);
-      setAnime(aRes.results || []);
+      const nextMovies = mRes.results || [];
+      const nextTv = tvRes.results || [];
+      const nextAnime = aRes.results || [];
+      setViewCache(resKey, {
+        movies: nextMovies,
+        tv: nextTv,
+        anime: nextAnime,
+      });
+      setMovies(nextMovies);
+      setTv(nextTv);
+      setAnime(nextAnime);
       setLoading(false);
     }, 400);
 

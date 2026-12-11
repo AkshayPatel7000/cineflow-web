@@ -7,39 +7,67 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { formatTime, normalizeItem } from "@/lib/format";
 import { clearHistory, getHistory } from "@/lib/history";
 import type { HistoryRecord, MediaItem, WatchlistRecord } from "@/lib/types";
+import { getViewCache, setViewCache } from "@/lib/view-cache";
 import { getAllWatchlist } from "@/lib/watchlist";
 
 type LibraryTab = "watchlist" | "history";
 
+interface LibrarySnap {
+  activeTab: LibraryTab;
+  watchlistItems: WatchlistRecord[];
+  historyItems: HistoryRecord[];
+}
+
 export function WatchlistClient() {
   const { openConfirm, showToast } = useCineFlow();
-  const [activeTab, setActiveTab] = useState<LibraryTab>("watchlist");
-  const [watchlistItems, setWatchlistItems] = useState<WatchlistRecord[]>([]);
-  const [historyItems, setHistoryItems] = useState<HistoryRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialSnap = getViewCache<LibrarySnap>("watchlist:snap");
+
+  const [activeTab, setActiveTab] = useState<LibraryTab>(
+    () => initialSnap?.activeTab || "watchlist"
+  );
+  const [watchlistItems, setWatchlistItems] = useState<WatchlistRecord[]>(
+    () => initialSnap?.watchlistItems || []
+  );
+  const [historyItems, setHistoryItems] = useState<HistoryRecord[]>(
+    () => initialSnap?.historyItems || []
+  );
+  const [loading, setLoading] = useState(!initialSnap);
   const [error, setError] = useState<string | null>(null);
 
-  const loadLibrary = useCallback(async () => {
-    setLoading(true);
+  const loadLibrary = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     setError(null);
     try {
-      if (activeTab === "watchlist") {
-        const items = await getAllWatchlist();
-        setWatchlistItems(items);
-      } else {
-        const items = await getHistory(50);
-        setHistoryItems(items);
-      }
+      const [wl, hist] = await Promise.all([getAllWatchlist(), getHistory(50)]);
+      setWatchlistItems(wl);
+      setHistoryItems(hist);
+      setViewCache<LibrarySnap>("watchlist:snap", {
+        activeTab,
+        watchlistItems: wl,
+        historyItems: hist,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load library.");
+      if (!silent) {
+        setError(err instanceof Error ? err.message : "Failed to load library.");
+      }
     } finally {
       setLoading(false);
     }
   }, [activeTab]);
 
   useEffect(() => {
-    Promise.resolve().then(() => loadLibrary());
+    const hadSnap = Boolean(getViewCache<LibrarySnap>("watchlist:snap"));
+    Promise.resolve().then(() => loadLibrary(hadSnap));
   }, [loadLibrary]);
+
+  useEffect(() => {
+    if (loading) return;
+    setViewCache<LibrarySnap>("watchlist:snap", {
+      activeTab,
+      watchlistItems,
+      historyItems,
+    });
+  }, [loading, activeTab, watchlistItems, historyItems]);
 
   const handleClearHistory = () => {
     openConfirm({
@@ -49,7 +77,7 @@ export function WatchlistClient() {
       onConfirm: async () => {
         await clearHistory();
         showToast("Watch history cleared.");
-        await loadLibrary();
+        await loadLibrary(false);
       },
     });
   };
@@ -89,7 +117,7 @@ export function WatchlistClient() {
       {loading ? (
         <LoadingState message="Loading library…" />
       ) : error ? (
-        <ErrorState message={error} onRetry={loadLibrary} />
+        <ErrorState message={error} onRetry={() => loadLibrary(false)} />
       ) : activeTab === "watchlist" ? (
         !watchlistItems.length ? (
           <EmptyState

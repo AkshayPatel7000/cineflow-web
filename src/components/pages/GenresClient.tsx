@@ -14,6 +14,19 @@ import {
 } from "@/lib/api/tmdb";
 import { hasValidTmdbKey } from "@/lib/config";
 import type { GenreItem, MediaItem, MediaType } from "@/lib/types";
+import { getViewCache, setViewCache } from "@/lib/view-cache";
+
+interface GenresListSnap {
+  movieGenres: GenreItem[];
+  tvGenres: GenreItem[];
+  animeGenres: GenreItem[];
+}
+
+interface GenresResultSnap {
+  items: MediaItem[];
+  totalPages: number;
+  hasNextPage: boolean;
+}
 
 export function GenresClient() {
   const router = useRouter();
@@ -25,21 +38,34 @@ export function GenresClient() {
       ? initialTypeParam
       : "movie";
   const initialGenre = searchParams.get("genre") || "";
+  const initialSort = initialType === "anime" ? "TRENDING_DESC" : "popularity.desc";
+
+  const savedLists = getViewCache<GenresListSnap>("genres:lists");
+  const initialResKey = `genres:res:${initialType}:${initialGenre}:${initialSort}:1`;
+  const initialRes = getViewCache<GenresResultSnap>(initialResKey);
 
   const [mediaType, setMediaType] = useState<MediaType>(initialType);
   const [selectedGenre, setSelectedGenre] = useState<string>(initialGenre);
-  const [sort, setSort] = useState<string>("popularity.desc");
+  const [sort, setSort] = useState<string>(initialSort);
   const [page, setPage] = useState<number>(1);
 
-  const [movieGenres, setMovieGenres] = useState<GenreItem[]>([]);
-  const [tvGenres, setTvGenres] = useState<GenreItem[]>([]);
-  const [animeGenres, setAnimeGenres] = useState<GenreItem[]>([]);
-  const [genresLoading, setGenresLoading] = useState<boolean>(true);
+  const [movieGenres, setMovieGenres] = useState<GenreItem[]>(
+    () => savedLists?.movieGenres || []
+  );
+  const [tvGenres, setTvGenres] = useState<GenreItem[]>(
+    () => savedLists?.tvGenres || []
+  );
+  const [animeGenres, setAnimeGenres] = useState<GenreItem[]>(
+    () => savedLists?.animeGenres || []
+  );
+  const [genresLoading, setGenresLoading] = useState<boolean>(!savedLists);
 
-  const [items, setItems] = useState<MediaItem[]>([]);
-  const [totalPages, setTotalPages] = useState<number>(1);
-  const [hasNextPage, setHasNextPage] = useState<boolean>(false);
-  const [loading, setLoading] = useState<boolean>(true);
+  const [items, setItems] = useState<MediaItem[]>(() => initialRes?.items || []);
+  const [totalPages, setTotalPages] = useState<number>(initialRes?.totalPages || 1);
+  const [hasNextPage, setHasNextPage] = useState<boolean>(
+    initialRes?.hasNextPage || false
+  );
+  const [loading, setLoading] = useState<boolean>(!initialRes);
   const [error, setError] = useState<string | null>(null);
 
   const hasTmdb = hasValidTmdbKey();
@@ -58,6 +84,7 @@ export function GenresClient() {
   }, [searchParams]);
 
   useEffect(() => {
+    if (savedLists) return;
     let active = true;
     Promise.resolve().then(() => {
       if (active) setGenresLoading(true);
@@ -69,20 +96,24 @@ export function GenresClient() {
       getAnimeGenres().catch(() => []),
     ]).then(([mGenres, tGenres, aGenres]) => {
       if (!active) return;
+      const mappedAnime = aGenres
+        .filter((g) => g !== "Hentai")
+        .map((g) => ({ id: g, name: g }));
       setMovieGenres(mGenres);
       setTvGenres(tGenres);
-      setAnimeGenres(
-        aGenres
-          .filter((g) => g !== "Hentai")
-          .map((g) => ({ id: g, name: g }))
-      );
+      setAnimeGenres(mappedAnime);
+      setViewCache<GenresListSnap>("genres:lists", {
+        movieGenres: mGenres,
+        tvGenres: tGenres,
+        animeGenres: mappedAnime,
+      });
       setGenresLoading(false);
     });
 
     return () => {
       active = false;
     };
-  }, [hasTmdb]);
+  }, [hasTmdb, savedLists]);
 
   const activeGenres =
     mediaType === "movie"
@@ -122,19 +153,34 @@ export function GenresClient() {
       return;
     }
 
+    const resKey = `genres:res:${mediaType}:${selectedGenre}:${sort}:${page}`;
+    const cached = getViewCache<GenresResultSnap>(resKey);
+    if (cached) {
+      setItems(cached.items);
+      setTotalPages(cached.totalPages);
+      setHasNextPage(cached.hasNextPage);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
     setLoading(true);
     setError(null);
 
     try {
+      let nextItems: MediaItem[] = [];
+      let nextTotalPages = 1;
+      let nextHasNextPage = false;
+
       if (mediaType === "movie") {
         const data = await discoverMovies({
           page,
           genre: selectedGenre,
           sort,
         });
-        setItems(data.results || []);
-        setTotalPages(Math.min(data.total_pages || 1, 500));
-        setHasNextPage(page < Math.min(data.total_pages || 1, 500));
+        nextItems = data.results || [];
+        nextTotalPages = Math.min(data.total_pages || 1, 500);
+        nextHasNextPage = page < nextTotalPages;
       } else if (mediaType === "tv") {
         const data = await discoverTv({
           page,
@@ -142,9 +188,9 @@ export function GenresClient() {
           sort:
             sort === "primary_release_date.desc" ? "first_air_date.desc" : sort,
         });
-        setItems(data.results || []);
-        setTotalPages(Math.min(data.total_pages || 1, 500));
-        setHasNextPage(page < Math.min(data.total_pages || 1, 500));
+        nextItems = data.results || [];
+        nextTotalPages = Math.min(data.total_pages || 1, 500);
+        nextHasNextPage = page < nextTotalPages;
       } else {
         const data = await discoverAnime({
           page,
@@ -152,10 +198,19 @@ export function GenresClient() {
           genre: selectedGenre || undefined,
           sort,
         });
-        setItems(data.results || []);
-        setTotalPages(data.pageInfo?.lastPage || 1);
-        setHasNextPage(Boolean(data.pageInfo?.hasNextPage));
+        nextItems = data.results || [];
+        nextTotalPages = data.pageInfo?.lastPage || 1;
+        nextHasNextPage = Boolean(data.pageInfo?.hasNextPage);
       }
+
+      setViewCache<GenresResultSnap>(resKey, {
+        items: nextItems,
+        totalPages: nextTotalPages,
+        hasNextPage: nextHasNextPage,
+      });
+      setItems(nextItems);
+      setTotalPages(nextTotalPages);
+      setHasNextPage(nextHasNextPage);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load titles.");
     } finally {

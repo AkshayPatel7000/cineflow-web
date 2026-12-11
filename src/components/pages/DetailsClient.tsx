@@ -38,7 +38,15 @@ import type {
   MediaSource,
   MediaType,
 } from "@/lib/types";
+import { getViewCache, setViewCache } from "@/lib/view-cache";
 import { isSavedInWatchlist, toggleWatchlist } from "@/lib/watchlist";
+
+interface DetailsSnap {
+  item: MediaItem;
+  saved: boolean;
+  progress: HistoryRecord | null;
+  selectedRegion: string;
+}
 
 function extractGenreLinks(
   genres: MediaItem["genres"]
@@ -74,21 +82,27 @@ export function DetailsClient() {
   const source = decodeURIComponent(params.source || "tmdb") as MediaSource;
   const mediaType = decodeURIComponent(params.type || "movie") as MediaType;
   const id = decodeURIComponent(params.id || "");
+  const detailCacheKey = `details:${source}:${mediaType}:${id}`;
+  const initialDetail = getViewCache<DetailsSnap>(detailCacheKey);
 
-  const [item, setItem] = useState<MediaItem | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [progress, setProgress] = useState<HistoryRecord | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [item, setItem] = useState<MediaItem | null>(() => initialDetail?.item || null);
+  const [saved, setSaved] = useState<boolean>(() => initialDetail?.saved || false);
+  const [progress, setProgress] = useState<HistoryRecord | null>(
+    () => initialDetail?.progress || null
+  );
+  const [loading, setLoading] = useState(!initialDetail);
   const [error, setError] = useState<string | null>(null);
   const [trailerOpen, setTrailerOpen] = useState(false);
-  const [selectedRegion, setSelectedRegion] = useState<string>("");
+  const [selectedRegion, setSelectedRegion] = useState<string>(
+    () => initialDetail?.selectedRegion || ""
+  );
 
-  const loadDetails = useCallback(async () => {
+  const loadDetails = useCallback(async (silent = false) => {
     if (!id) {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (!silent) setLoading(true);
     setError(null);
     try {
       let detailed: MediaItem;
@@ -113,32 +127,39 @@ export function DetailsClient() {
         ),
       ]);
 
-      setItem(detailed);
-      setSaved(Boolean(isSaved));
-      setProgress(prog);
-
       const availableRegions = detailed.watchProviders
         ? Object.keys(detailed.watchProviders)
         : [];
-      if (availableRegions.length > 0) {
-        setSelectedRegion((prev) =>
-          prev && availableRegions.includes(prev)
-            ? prev
-            : detectDefaultRegion(availableRegions)
-        );
-      } else {
-        setSelectedRegion("");
-      }
+      const nextRegion =
+        availableRegions.length > 0
+          ? detectDefaultRegion(availableRegions)
+          : "";
+
+      setItem(detailed);
+      setSaved(Boolean(isSaved));
+      setProgress(prog);
+      setSelectedRegion((prev) =>
+        prev && availableRegions.includes(prev) ? prev : nextRegion
+      );
+      setViewCache<DetailsSnap>(detailCacheKey, {
+        item: detailed,
+        saved: Boolean(isSaved),
+        progress: prog,
+        selectedRegion: nextRegion,
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load details.");
+      if (!silent) {
+        setError(err instanceof Error ? err.message : "Failed to load details.");
+      }
     } finally {
       setLoading(false);
     }
-  }, [id, mediaType, source]);
+  }, [id, mediaType, source, detailCacheKey]);
 
   useEffect(() => {
-    Promise.resolve().then(() => loadDetails());
-  }, [loadDetails]);
+    const hadSnap = Boolean(getViewCache<DetailsSnap>(detailCacheKey));
+    Promise.resolve().then(() => loadDetails(hadSnap));
+  }, [loadDetails, detailCacheKey]);
 
   useEffect(() => {
     if (!trailerOpen) return;
@@ -156,7 +177,7 @@ export function DetailsClient() {
   if (error) {
     return (
       <div className="screen-container">
-        <ErrorState message={error} onRetry={loadDetails} />
+        <ErrorState message={error} onRetry={() => loadDetails(false)} />
       </div>
     );
   }
@@ -198,7 +219,7 @@ export function DetailsClient() {
       episodeTitle: epTitle || "",
       startTime: epProg ? epProg.currentTime : progress ? progress.currentTime : 0,
       onClose: () => {
-        loadDetails();
+        loadDetails(true);
       },
     });
   };
@@ -207,6 +228,12 @@ export function DetailsClient() {
     try {
       const res = await toggleWatchlist(item);
       setSaved(res.saved);
+      setViewCache<DetailsSnap>(detailCacheKey, {
+        item,
+        saved: res.saved,
+        progress,
+        selectedRegion,
+      });
       showToast(res.saved ? "Added to My List" : "Removed from My List");
     } catch {
       showToast("Could not update My List");

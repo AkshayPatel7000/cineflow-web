@@ -30,97 +30,195 @@ import {
   OTT_PLATFORMS,
 } from "@/lib/ott";
 import type { GenreItem, MediaItem, MediaType } from "@/lib/types";
+import { getViewCache, setViewCache } from "@/lib/view-cache";
 import { getAllWatchlist } from "@/lib/watchlist";
+
+interface HomeSnapshot {
+  continueWatching: MediaItem[];
+  watchlist: MediaItem[];
+  trendingMovies: MediaItem[];
+  popularTv: MediaItem[];
+  topRatedMovies: MediaItem[];
+  trendingAnime: MediaItem[];
+  movieGenres: GenreItem[];
+  tvGenres: GenreItem[];
+  animeGenres: GenreItem[];
+  genreTab: MediaType;
+  ottMediaType: "movie" | "tv";
+  ottRegion: string;
+  selectedOttSlug: string;
+}
 
 function safeCall<T>(promise: Promise<T>, fallback: T): Promise<T> {
   return promise.catch(() => fallback);
 }
 
 export function HomeClient() {
-  const [loading, setLoading] = useState(true);
-  const [continueWatching, setContinueWatching] = useState<MediaItem[]>([]);
-  const [watchlist, setWatchlist] = useState<MediaItem[]>([]);
-  const [trendingMovies, setTrendingMovies] = useState<MediaItem[]>([]);
-  const [popularTv, setPopularTv] = useState<MediaItem[]>([]);
-  const [topRatedMovies, setTopRatedMovies] = useState<MediaItem[]>([]);
-  const [trendingAnime, setTrendingAnime] = useState<MediaItem[]>([]);
+  const initialSnap = getViewCache<HomeSnapshot>("home");
 
-  const [genreTab, setGenreTab] = useState<MediaType>("movie");
-  const [movieGenres, setMovieGenres] = useState<GenreItem[]>([]);
-  const [tvGenres, setTvGenres] = useState<GenreItem[]>([]);
-  const [animeGenres, setAnimeGenres] = useState<GenreItem[]>([]);
+  const [loading, setLoading] = useState(!initialSnap);
+  const [continueWatching, setContinueWatching] = useState<MediaItem[]>(
+    () => initialSnap?.continueWatching || []
+  );
+  const [watchlist, setWatchlist] = useState<MediaItem[]>(
+    () => initialSnap?.watchlist || []
+  );
+  const [trendingMovies, setTrendingMovies] = useState<MediaItem[]>(
+    () => initialSnap?.trendingMovies || []
+  );
+  const [popularTv, setPopularTv] = useState<MediaItem[]>(
+    () => initialSnap?.popularTv || []
+  );
+  const [topRatedMovies, setTopRatedMovies] = useState<MediaItem[]>(
+    () => initialSnap?.topRatedMovies || []
+  );
+  const [trendingAnime, setTrendingAnime] = useState<MediaItem[]>(
+    () => initialSnap?.trendingAnime || []
+  );
 
-  // OTT Platform filter state
-  const [ottMediaType, setOttMediaType] = useState<"movie" | "tv">("movie");
-  const [ottRegion, setOttRegion] = useState<string>("IN");
-  const [selectedOttSlug, setSelectedOttSlug] = useState<string>("netflix");
-  const [ottItems, setOttItems] = useState<MediaItem[]>([]);
+  const [genreTab, setGenreTab] = useState<MediaType>(
+    () => initialSnap?.genreTab || "movie"
+  );
+  const [movieGenres, setMovieGenres] = useState<GenreItem[]>(
+    () => initialSnap?.movieGenres || []
+  );
+  const [tvGenres, setTvGenres] = useState<GenreItem[]>(
+    () => initialSnap?.tvGenres || []
+  );
+  const [animeGenres, setAnimeGenres] = useState<GenreItem[]>(
+    () => initialSnap?.animeGenres || []
+  );
+
+  const [ottMediaType, setOttMediaType] = useState<"movie" | "tv">(
+    () => initialSnap?.ottMediaType || "movie"
+  );
+  const [ottRegion, setOttRegion] = useState<string>(
+    () => initialSnap?.ottRegion || "IN"
+  );
+  const [selectedOttSlug, setSelectedOttSlug] = useState<string>(
+    () => initialSnap?.selectedOttSlug || "netflix"
+  );
+
+  const initialOttKey = `home:ott:${initialSnap?.ottMediaType || "movie"}:${
+    initialSnap?.selectedOttSlug || "netflix"
+  }:${initialSnap?.ottRegion || "IN"}`;
+  const [ottItems, setOttItems] = useState<MediaItem[]>(
+    () => getViewCache<MediaItem[]>(initialOttKey) || []
+  );
   const [ottLoading, setOttLoading] = useState<boolean>(false);
+
   const ottStripRef = useRef<HTMLDivElement | null>(null);
   const ottTokenRef = useRef(0);
-
   const hasTmdb = hasValidTmdbKey();
 
   useEffect(() => {
+    if (initialSnap?.ottRegion) return;
     const detected = detectDefaultRegion(OTT_FILTER_REGIONS.map((r) => r.code));
     Promise.resolve().then(() => setOttRegion(detected));
-  }, []);
+  }, [initialSnap?.ottRegion]);
 
-  const loadHome = useCallback(async () => {
-    setLoading(true);
-    const [cw, wl, tm, ptv, trm, ta, mg, tg, ag] = await Promise.all([
-      safeCall(getContinueWatching(20), []),
-      safeCall(getAllWatchlist(), []),
-      hasTmdb
-        ? safeCall(getTrending("movie", "week"), { results: [] })
-        : Promise.resolve({ results: [] }),
-      hasTmdb
-        ? safeCall(getPopularTv(1), { results: [] })
-        : Promise.resolve({ results: [] }),
-      hasTmdb
-        ? safeCall(getTopRatedMovies(1), { results: [] })
-        : Promise.resolve({ results: [] }),
-      safeCall(getTrendingAnime(1, 20), { results: [] }),
-      hasTmdb ? safeCall(getMovieGenres(), []) : Promise.resolve([]),
-      hasTmdb ? safeCall(getTvGenres(), []) : Promise.resolve([]),
-      safeCall(getAnimeGenres(), []),
-    ]);
+  // Persist current home view snapshot whenever key data updates
+  useEffect(() => {
+    if (loading) return;
+    setViewCache<HomeSnapshot>("home", {
+      continueWatching,
+      watchlist,
+      trendingMovies,
+      popularTv,
+      topRatedMovies,
+      trendingAnime,
+      movieGenres,
+      tvGenres,
+      animeGenres,
+      genreTab,
+      ottMediaType,
+      ottRegion,
+      selectedOttSlug,
+    });
+  }, [
+    loading,
+    continueWatching,
+    watchlist,
+    trendingMovies,
+    popularTv,
+    topRatedMovies,
+    trendingAnime,
+    movieGenres,
+    tvGenres,
+    animeGenres,
+    genreTab,
+    ottMediaType,
+    ottRegion,
+    selectedOttSlug,
+  ]);
 
-    setContinueWatching(cw.map((item) => normalizeItem(item)));
-    setWatchlist(wl.map((item) => normalizeItem(item)));
-    setTrendingMovies(tm.results || []);
-    setPopularTv(ptv.results || []);
-    setTopRatedMovies(trm.results || []);
-    setTrendingAnime(ta.results || []);
-    setMovieGenres(mg);
-    setTvGenres(tg);
-    setAnimeGenres(
-      ag.filter((g) => g !== "Hentai").map((g) => ({ id: g, name: g }))
-    );
-    setLoading(false);
-  }, [hasTmdb]);
+  const loadHome = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      const [cw, wl, tm, ptv, trm, ta, mg, tg, ag] = await Promise.all([
+        safeCall(getContinueWatching(20), []),
+        safeCall(getAllWatchlist(), []),
+        hasTmdb
+          ? safeCall(getTrending("movie", "week"), { results: [] })
+          : Promise.resolve({ results: [] }),
+        hasTmdb
+          ? safeCall(getPopularTv(1), { results: [] })
+          : Promise.resolve({ results: [] }),
+        hasTmdb
+          ? safeCall(getTopRatedMovies(1), { results: [] })
+          : Promise.resolve({ results: [] }),
+        safeCall(getTrendingAnime(1, 20), { results: [] }),
+        hasTmdb ? safeCall(getMovieGenres(), []) : Promise.resolve([]),
+        hasTmdb ? safeCall(getTvGenres(), []) : Promise.resolve([]),
+        safeCall(getAnimeGenres(), []),
+      ]);
+
+      setContinueWatching(cw.map((item) => normalizeItem(item)));
+      setWatchlist(wl.map((item) => normalizeItem(item)));
+      setTrendingMovies(tm.results || []);
+      setPopularTv(ptv.results || []);
+      setTopRatedMovies(trm.results || []);
+      setTrendingAnime(ta.results || []);
+      setMovieGenres(mg);
+      setTvGenres(tg);
+      setAnimeGenres(
+        ag.filter((g) => g !== "Hentai").map((g) => ({ id: g, name: g }))
+      );
+      setLoading(false);
+    },
+    [hasTmdb]
+  );
 
   useEffect(() => {
     let active = true;
+    const hadSnap = Boolean(getViewCache<HomeSnapshot>("home"));
     Promise.resolve().then(() => {
-      if (active) loadHome();
+      if (active) loadHome(hadSnap);
     });
     return () => {
       active = false;
     };
   }, [loadHome]);
 
-  // Fetch Movies/TV Shows for selected OTT platform
+  // Fetch Movies/TV Shows for selected OTT platform with synchronous view-cache hit
   useEffect(() => {
     if (!hasTmdb) return;
     const platform =
       OTT_PLATFORMS.find((p) => p.slug === selectedOttSlug) || OTT_PLATFORMS[0];
     const queryRegion = getPlatformQueryRegion(platform, ottRegion);
     const providerId = getPlatformProviderId(platform, queryRegion);
+    const ottKey = `home:ott:${ottMediaType}:${selectedOttSlug}:${ottRegion}`;
+    const cachedOtt = getViewCache<MediaItem[]>(ottKey);
     const token = ++ottTokenRef.current;
 
     Promise.resolve().then(() => {
-      if (token === ottTokenRef.current) setOttLoading(true);
+      if (token !== ottTokenRef.current) return;
+      if (cachedOtt) {
+        setOttItems(cachedOtt);
+        setOttLoading(false);
+      } else {
+        setOttLoading(true);
+      }
     });
 
     const req =
@@ -141,12 +239,14 @@ export function HomeClient() {
     req
       .then((res) => {
         if (token !== ottTokenRef.current) return;
-        setOttItems(res.results || []);
+        const list = res.results || [];
+        setViewCache(ottKey, list);
+        setOttItems(list);
         setOttLoading(false);
       })
       .catch(() => {
         if (token !== ottTokenRef.current) return;
-        setOttItems([]);
+        if (!cachedOtt) setOttItems([]);
         setOttLoading(false);
       });
   }, [hasTmdb, selectedOttSlug, ottMediaType, ottRegion]);
@@ -285,7 +385,7 @@ export function HomeClient() {
               })}
             </div>
 
-            {ottLoading ? (
+            {ottLoading && !ottItems.length ? (
               <LoadingState message={`Loading ${activePlatform.name} catalogue…`} />
             ) : !ottItems.length ? (
               <EmptyState
@@ -389,7 +489,7 @@ export function HomeClient() {
         {!hasAnyRow && hasTmdb && (
           <ErrorState
             message="Unable to load catalogue. Check your network connection or API key."
-            onRetry={loadHome}
+            onRetry={() => loadHome(false)}
           />
         )}
       </div>

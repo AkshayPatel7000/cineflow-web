@@ -7,28 +7,65 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { discoverAnime, getAnimeGenres } from "@/lib/api/anilist";
 import { useCurrentYear } from "@/lib/hooks";
 import type { MediaItem } from "@/lib/types";
+import { getViewCache, setViewCache } from "@/lib/view-cache";
+
+interface AnimeUiSnap {
+  genre: string;
+  year: string;
+  sort: string;
+  page: number;
+  genres: string[];
+}
+
+interface AnimeResSnap {
+  items: MediaItem[];
+  hasNextPage: boolean;
+}
 
 export function AnimeClient() {
-  const [genres, setGenres] = useState<string[]>([]);
-  const [genre, setGenre] = useState("");
-  const [year, setYear] = useState("");
-  const [sort, setSort] = useState("TRENDING_DESC");
-  const [page, setPage] = useState(1);
-  const [hasNextPage, setHasNextPage] = useState(false);
-  const [items, setItems] = useState<MediaItem[]>([]);
-  const [loading, setLoading] = useState(true);
+  const savedUi = getViewCache<AnimeUiSnap>("anime:ui");
+  const initialGenre = savedUi?.genre || "";
+  const initialYear = savedUi?.year || "";
+  const initialSort = savedUi?.sort || "TRENDING_DESC";
+  const initialPage = savedUi?.page || 1;
+  const initialResKey = `anime:res:${initialGenre}:${initialYear}:${initialSort}:${initialPage}`;
+  const initialRes = getViewCache<AnimeResSnap>(initialResKey);
+
+  const [genres, setGenres] = useState<string[]>(() => savedUi?.genres || []);
+  const [genre, setGenre] = useState(initialGenre);
+  const [year, setYear] = useState(initialYear);
+  const [sort, setSort] = useState(initialSort);
+  const [page, setPage] = useState(initialPage);
+  const [hasNextPage, setHasNextPage] = useState(initialRes?.hasNextPage || false);
+  const [items, setItems] = useState<MediaItem[]>(() => initialRes?.items || []);
+  const [loading, setLoading] = useState(!initialRes);
   const [error, setError] = useState<string | null>(null);
 
   const currentYear = useCurrentYear();
   const years = Array.from({ length: currentYear - 1989 }, (_, i) => currentYear - i);
 
   useEffect(() => {
+    if (genres.length > 0) return;
     getAnimeGenres()
       .then((list) => setGenres(list.filter((g) => g !== "Hentai")))
       .catch(() => setGenres([]));
-  }, []);
+  }, [genres.length]);
+
+  useEffect(() => {
+    setViewCache<AnimeUiSnap>("anime:ui", { genre, year, sort, page, genres });
+  }, [genre, year, sort, page, genres]);
 
   const loadResults = useCallback(async () => {
+    const resKey = `anime:res:${genre}:${year}:${sort}:${page}`;
+    const cached = getViewCache<AnimeResSnap>(resKey);
+    if (cached) {
+      setItems(cached.items);
+      setHasNextPage(cached.hasNextPage);
+      setLoading(false);
+      setError(null);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     try {
@@ -39,8 +76,14 @@ export function AnimeClient() {
         year: year ? Number(year) : undefined,
         sort,
       });
-      setItems(data.results || []);
-      setHasNextPage(Boolean(data.pageInfo?.hasNextPage));
+      const nextItems = data.results || [];
+      const nextHasNext = Boolean(data.pageInfo?.hasNextPage);
+      setViewCache<AnimeResSnap>(resKey, {
+        items: nextItems,
+        hasNextPage: nextHasNext,
+      });
+      setItems(nextItems);
+      setHasNextPage(nextHasNext);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load anime.");
     } finally {

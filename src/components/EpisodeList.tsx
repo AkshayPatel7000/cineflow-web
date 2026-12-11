@@ -7,6 +7,7 @@ import { getTvSeason } from "@/lib/api/tmdb";
 import { formatTime } from "@/lib/format";
 import { getShowEpisodesProgress } from "@/lib/history";
 import type { EpisodeData, EpisodeProgressRecord, MediaItem } from "@/lib/types";
+import { getViewCache, setViewCache } from "@/lib/view-cache";
 import { EmptyState, ErrorState, LoadingState } from "./StateViews";
 
 interface EpisodeListProps {
@@ -38,10 +39,13 @@ export function EpisodeList({ item, onPlayEpisode }: EpisodeListProps) {
     rawSeasons[0]?.season_number ??
     1;
 
+  const initialEpKey = `ep:${item.contentId}:${defaultSeason}`;
+  const initialEpisodes = item.mediaType === "tv" ? getViewCache<EpisodeData[]>(initialEpKey) : null;
+
   const [activeSeason, setActiveSeason] = useState<number>(defaultSeason);
   const [progressMap, setProgressMap] = useState<Record<string, EpisodeProgressRecord>>({});
-  const [episodes, setEpisodes] = useState<EpisodeData[]>([]);
-  const [loading, setLoading] = useState<boolean>(item.mediaType === "tv");
+  const [episodes, setEpisodes] = useState<EpisodeData[]>(() => initialEpisodes || []);
+  const [loading, setLoading] = useState<boolean>(item.mediaType === "tv" && !initialEpisodes);
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
 
@@ -62,22 +66,40 @@ export function EpisodeList({ item, onPlayEpisode }: EpisodeListProps) {
   useEffect(() => {
     if (item.mediaType !== "tv") return;
     let active = true;
+    const epKey = `ep:${item.contentId}:${activeSeason}`;
+    const cachedEps = getViewCache<EpisodeData[]>(epKey);
+
     Promise.resolve().then(() => {
-      if (active) {
+      if (!active) return;
+      if (cachedEps) {
+        setEpisodes(cachedEps);
+        setLoading(false);
+        setError(null);
+      } else {
         setLoading(true);
         setError(null);
       }
     });
 
+    if (cachedEps && reloadTick === 0) {
+      return () => {
+        active = false;
+      };
+    }
+
     getTvSeason(item.contentId, activeSeason)
       .then((data) => {
         if (!active) return;
-        setEpisodes(data?.episodes || []);
+        const list = data?.episodes || [];
+        setViewCache(epKey, list);
+        setEpisodes(list);
         setLoading(false);
       })
       .catch((err) => {
         if (!active) return;
-        setError(err instanceof Error ? err.message : "Could not load season episodes.");
+        if (!cachedEps) {
+          setError(err instanceof Error ? err.message : "Could not load season episodes.");
+        }
         setLoading(false);
       });
 

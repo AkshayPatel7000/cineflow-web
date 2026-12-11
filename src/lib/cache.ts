@@ -13,17 +13,37 @@ interface CacheEntry<T> {
   expiresAt: number;
 }
 
+// Fast synchronous in-memory cache + in-flight request deduplication
+const memoryCache = new Map<string, CacheEntry<unknown>>();
+const inflightRequests = new Map<string, Promise<unknown>>();
+
+export function peekCachedSync<T>(key: string): T | null {
+  const entry = memoryCache.get(key);
+  if (!entry) return null;
+  if (entry.expiresAt && entry.expiresAt <= Date.now()) {
+    memoryCache.delete(key);
+    return null;
+  }
+  return entry.data as T;
+}
+
 export async function getCached<T>(key: string): Promise<T | null> {
+  const mem = peekCachedSync<T>(key);
+  if (mem !== null) return mem;
+
   const entry = await getRecord<CacheEntry<T>>(STORE, key);
   if (!entry) return null;
   if (entry.expiresAt && entry.expiresAt <= Date.now()) {
     removeRecord(STORE, key).catch(() => {});
     return null;
   }
+  memoryCache.set(key, entry);
   return entry.data;
 }
 
 export async function getStaleCached<T>(key: string): Promise<T | null> {
+  const mem = memoryCache.get(key);
+  if (mem) return mem.data as T;
   const entry = await getRecord<CacheEntry<T>>(STORE, key);
   return entry ? entry.data : null;
 }
@@ -34,12 +54,14 @@ export async function setCached<T>(
   ttlMs: number = TTL_DETAILS
 ): Promise<T> {
   const now = Date.now();
-  await putRecord<CacheEntry<T>>(STORE, {
+  const record: CacheEntry<T> = {
     id: key,
     data,
     cachedAt: now,
     expiresAt: now + ttlMs,
-  });
+  };
+  memoryCache.set(key, record);
+  putRecord<CacheEntry<T>>(STORE, record).catch(() => {});
   return data;
 }
 
@@ -52,19 +74,34 @@ export async function getOrFetch<T>(
   const cached = await getCached<T>(key);
   if (cached !== null) return cached;
 
-  try {
-    const fresh = await fetcherFn();
-    return await setCached(key, fresh, ttlMs);
-  } catch (err) {
-    if (!allowStaleOnError) throw err;
-    const stale = await getStaleCached<T>(key);
-    if (stale !== null) return stale;
-    throw err;
-  }
+  const existingInflight = inflightRequests.get(key) as Promise<T> | undefined;
+  if (existingInflight) return existingInflight;
+
+  const promise = (async () => {
+    try {
+      const fresh = await fetcherFn();
+      return await setCached(key, fresh, ttlMs);
+    } catch (err) {
+      if (!allowStaleOnError) throw err;
+      const stale = await getStaleCached<T>(key);
+      if (stale !== null) return stale;
+      throw err;
+    } finally {
+      inflightRequests.delete(key);
+    }
+  })();
+
+  inflightRequests.set(key, promise);
+  return promise;
 }
 
 export async function pruneExpiredCache(): Promise<number> {
   const now = Date.now();
+  for (const [k, entry] of memoryCache.entries()) {
+    if (entry.expiresAt && entry.expiresAt <= now) {
+      memoryCache.delete(k);
+    }
+  }
   const entries = await getAllRecords<CacheEntry<unknown>>(STORE);
   const expired = entries.filter((entry) => entry && entry.expiresAt && entry.expiresAt <= now);
   await Promise.all(expired.map((entry) => removeRecord(STORE, entry.id)));
@@ -72,5 +109,7 @@ export async function pruneExpiredCache(): Promise<number> {
 }
 
 export async function clearAllCache(): Promise<void> {
+  memoryCache.clear();
+  inflightRequests.clear();
   return clearStore(STORE);
 }
