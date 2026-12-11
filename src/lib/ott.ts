@@ -215,6 +215,118 @@ export function detectDefaultRegion(availableRegions: string[]): string {
   return availableRegions[0];
 }
 
+export interface OttPlatformOption {
+  slug: string;
+  name: string;
+  logoPath: string;
+  providerIdsByRegion: Record<string, string>;
+  defaultProviderId: string;
+}
+
+export const OTT_PLATFORMS: OttPlatformOption[] = [
+  {
+    slug: "netflix",
+    name: "Netflix",
+    logoPath: "/rK1KljqmbvO9HQa1PBFLILWah72.png",
+    providerIdsByRegion: { IN: "8", US: "8", GB: "8", CA: "8", AU: "8" },
+    defaultProviderId: "8",
+  },
+  {
+    slug: "prime",
+    name: "Prime Video",
+    logoPath: "/gMZdpavHmxFNnLpMHwVxfqeux2g.png",
+    providerIdsByRegion: { IN: "119", US: "9", GB: "9", CA: "119", AU: "119" },
+    defaultProviderId: "119|9",
+  },
+  {
+    slug: "hotstar",
+    name: "JioHotstar",
+    logoPath: "/ledoS6EgdjTNq8F1e6wubUQer18.png",
+    providerIdsByRegion: { IN: "2336", US: "337", GB: "337" },
+    defaultProviderId: "2336",
+  },
+  {
+    slug: "zee5",
+    name: "ZEE5",
+    logoPath: "/uQvhdtB8skccsGHmvKi3y5bqBsX.png",
+    providerIdsByRegion: { IN: "232" },
+    defaultProviderId: "232",
+  },
+  {
+    slug: "sonyliv",
+    name: "SonyLIV",
+    logoPath: "/coM4QWbmIOa0xJ5cGR9BRmoV25B.png",
+    providerIdsByRegion: { IN: "237" },
+    defaultProviderId: "237",
+  },
+  {
+    slug: "appletv",
+    name: "Apple TV+",
+    logoPath: "/v9SnyvYt0U3KGgBH3Sbh3z4yODe.png",
+    providerIdsByRegion: { IN: "350", US: "350", GB: "350", CA: "350", AU: "350" },
+    defaultProviderId: "350",
+  },
+  {
+    slug: "disney",
+    name: "Disney+",
+    logoPath: "/5eZ872CghnHFLB1j8grszbrx0dx.png",
+    providerIdsByRegion: { IN: "2336", US: "337", GB: "337", CA: "337", AU: "337" },
+    defaultProviderId: "337",
+  },
+  {
+    slug: "hulu",
+    name: "Hulu",
+    logoPath: "/44uAnmSqvA4yBOdbPWN8YgQHjWm.png",
+    providerIdsByRegion: { US: "15" },
+    defaultProviderId: "15",
+  },
+  {
+    slug: "crunchyroll",
+    name: "Crunchyroll",
+    logoPath: "/uFL3c4Cq8M6WoLymlC5Y8bmGytV.png",
+    providerIdsByRegion: { IN: "283", US: "283", GB: "283", CA: "283", AU: "283" },
+    defaultProviderId: "283",
+  },
+  {
+    slug: "mxplayer",
+    name: "MX Player",
+    logoPath: "/kqwaac38jeFJRkZj9FJ09MYiyJE.png",
+    providerIdsByRegion: { IN: "515" },
+    defaultProviderId: "515",
+  },
+  {
+    slug: "mubi",
+    name: "MUBI",
+    logoPath: "/k7iSlvgWzZuO4zU5PcBjhABMuia.png",
+    providerIdsByRegion: { IN: "11", US: "11", GB: "11", CA: "11", AU: "11" },
+    defaultProviderId: "11",
+  },
+];
+
+export const OTT_FILTER_REGIONS = [
+  { code: "IN", label: "India" },
+  { code: "US", label: "United States" },
+  { code: "GB", label: "United Kingdom" },
+  { code: "CA", label: "Canada" },
+  { code: "AU", label: "Australia" },
+];
+
+export function getPlatformProviderId(
+  platform: OttPlatformOption,
+  region: string
+): string {
+  return platform.providerIdsByRegion[region] || platform.defaultProviderId;
+}
+
+export function getPlatformQueryRegion(
+  platform: OttPlatformOption,
+  region: string
+): string {
+  if (platform.providerIdsByRegion[region]) return region;
+  const keys = Object.keys(platform.providerIdsByRegion);
+  return keys[0] || region;
+}
+
 export function getRegionDisplayName(code: string): string {
   try {
     if (typeof Intl !== "undefined" && typeof Intl.DisplayNames === "function") {

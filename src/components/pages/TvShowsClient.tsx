@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
 import { MovieCard } from "@/components/MovieCard";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
@@ -13,10 +14,25 @@ import {
 } from "@/lib/api/tmdb";
 import { hasValidTmdbKey } from "@/lib/config";
 import { useCurrentYear } from "@/lib/hooks";
+import {
+  detectDefaultRegion,
+  getPlatformProviderId,
+  getPlatformQueryRegion,
+  OTT_FILTER_REGIONS,
+  OTT_PLATFORMS,
+} from "@/lib/ott";
 import type { GenreItem, MediaItem } from "@/lib/types";
 
 export function TvShowsClient() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const initialProvider = searchParams.get("provider") || "";
+  const initialRegion = searchParams.get("region") || "";
+
   const [genres, setGenres] = useState<GenreItem[]>([]);
+  const [providerSlug, setProviderSlug] = useState(initialProvider);
+  const [region, setRegion] = useState(initialRegion || "IN");
   const [category, setCategory] = useState<"popular" | "top_rated" | "on_the_air">(
     "popular"
   );
@@ -34,6 +50,20 @@ export function TvShowsClient() {
   const years = Array.from({ length: currentYear - 1979 }, (_, i) => currentYear - i);
 
   useEffect(() => {
+    const p = searchParams.get("provider") || "";
+    const r = searchParams.get("region") || "";
+    Promise.resolve().then(() => {
+      setProviderSlug(p);
+      if (r) {
+        setRegion(r);
+      } else {
+        setRegion(detectDefaultRegion(OTT_FILTER_REGIONS.map((item) => item.code)));
+      }
+      setPage(1);
+    });
+  }, [searchParams]);
+
+  useEffect(() => {
     if (!hasTmdb) return;
     getTvGenres()
       .then((list) => setGenres(list))
@@ -48,7 +78,13 @@ export function TvShowsClient() {
     setLoading(true);
     setError(null);
     try {
-      const hasCustomFilters = Boolean(genre || year || rating);
+      const platform = OTT_PLATFORMS.find((p) => p.slug === providerSlug);
+      const queryRegion = platform ? getPlatformQueryRegion(platform, region) : "";
+      const watchProvider = platform
+        ? getPlatformProviderId(platform, queryRegion)
+        : "";
+
+      const hasCustomFilters = Boolean(genre || year || rating || watchProvider);
       const data = hasCustomFilters
         ? await discoverTv({
             page,
@@ -56,6 +92,8 @@ export function TvShowsClient() {
             year,
             rating,
             sort: category === "top_rated" ? "vote_average.desc" : "popularity.desc",
+            watchProvider,
+            watchRegion: queryRegion,
           })
         : category === "top_rated"
         ? await getTopRatedTv(page)
@@ -70,11 +108,23 @@ export function TvShowsClient() {
     } finally {
       setLoading(false);
     }
-  }, [hasTmdb, category, genre, year, rating, page]);
+  }, [hasTmdb, category, genre, year, rating, page, providerSlug, region]);
 
   useEffect(() => {
     Promise.resolve().then(() => loadResults());
   }, [loadResults]);
+
+  const handleProviderChange = (nextSlug: string) => {
+    setProviderSlug(nextSlug);
+    setPage(1);
+    const params = new URLSearchParams();
+    if (nextSlug) {
+      params.set("provider", nextSlug);
+      params.set("region", region);
+    }
+    const qs = params.toString();
+    router.replace(qs ? `/tv?${qs}` : "/tv", { scroll: false });
+  };
 
   const handlePageChange = (nextPage: number) => {
     setPage(nextPage);
@@ -83,13 +133,34 @@ export function TvShowsClient() {
     }
   };
 
+  const activePlatform = OTT_PLATFORMS.find((p) => p.slug === providerSlug);
+
   return (
     <div className="screen-container">
       <div className="screen-header">
-        <h1 className="screen-title">TV Shows</h1>
+        <h1 className="screen-title">
+          {activePlatform ? `${activePlatform.name} TV Shows` : "TV Shows"}
+        </h1>
       </div>
 
       <div className="filter-bar">
+        <div className="filter-group">
+          <label htmlFor="tv-platform">Platform</label>
+          <select
+            id="tv-platform"
+            className="filter-select"
+            value={providerSlug}
+            onChange={(e) => handleProviderChange(e.target.value)}
+          >
+            <option value="">All Platforms</option>
+            {OTT_PLATFORMS.map((p) => (
+              <option key={p.slug} value={p.slug}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div className="filter-group">
           <label htmlFor="tv-category">Browse</label>
           <select

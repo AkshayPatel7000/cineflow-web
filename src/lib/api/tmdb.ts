@@ -151,6 +151,8 @@ export interface DiscoverFilters {
   rating?: string;
   language?: string;
   includeAdult?: boolean;
+  watchProvider?: string;
+  watchRegion?: string;
 }
 
 export async function discoverMovies(
@@ -164,6 +166,8 @@ export async function discoverMovies(
     "vote_average.gte": filters.rating || "",
     with_original_language: filters.language || "",
     include_adult: filters.includeAdult ? "true" : "false",
+    with_watch_providers: filters.watchProvider || "",
+    watch_region: filters.watchProvider ? filters.watchRegion || "IN" : "",
   };
   const data = await request("/discover/movie", {
     params,
@@ -241,6 +245,8 @@ export async function discoverTv(
     first_air_date_year: filters.year || "",
     "vote_average.gte": filters.rating || "",
     with_original_language: filters.language || "",
+    with_watch_providers: filters.watchProvider || "",
+    watch_region: filters.watchProvider ? filters.watchRegion || "IN" : "",
   };
   const data = await request("/discover/tv", {
     params,

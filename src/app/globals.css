@@ -960,8 +960,75 @@ a {
 }
 
 /* Genres Section & Browse by Genre */
-.genre-browse-section {
+.genre-browse-section,
+.ott-home-section {
   margin-bottom: 36px;
+}
+
+.ott-home-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.ott-filter-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.ott-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 14px 7px 8px;
+  border-radius: var(--radius-pill);
+  background-color: var(--surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+}
+
+.ott-filter-pill:hover {
+  color: var(--text-primary);
+  background-color: var(--surface-elevated);
+  border-color: var(--border-strong);
+}
+
+.ott-filter-pill.is-selected {
+  background-color: var(--accent-dim);
+  border-color: rgba(214, 184, 138, 0.55);
+  color: var(--accent-strong);
+}
+
+.ott-filter-logo {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  overflow: hidden;
+  background-color: var(--surface-elevated);
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.ott-region-compact {
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  background-color: var(--surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
 }
 
 .genre-chips-strip {
@@ -1984,6 +2051,7 @@ a {
   }
   .genre-chips-strip,
   .genre-grid,
+  .ott-filter-pills,
   .search-tabs,
   .library-tabs {
     flex-wrap: nowrap;
@@ -1996,14 +2064,17 @@ a {
   }
   .genre-chips-strip::-webkit-scrollbar,
   .genre-grid::-webkit-scrollbar,
+  .ott-filter-pills::-webkit-scrollbar,
   .search-tabs::-webkit-scrollbar,
   .library-tabs::-webkit-scrollbar {
     display: none;
   }
-  .genre-browse-section {
+  .genre-browse-section,
+  .ott-home-section {
     margin-bottom: 26px;
   }
-  .genre-browse-section .row-heading {
+  .genre-browse-section .row-heading,
+  .ott-home-section .row-heading {
     flex-wrap: wrap;
     gap: 10px;
   }
