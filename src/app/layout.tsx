@@ -26,6 +26,7 @@ export const viewport: Viewport = {
   colorScheme: "dark",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
 };
 
 export const metadata: Metadata = {
@@ -37,6 +38,14 @@ export const metadata: Metadata = {
   description:
     "Browse Movies and TV Shows via TMDB, discover Anime via AniList, filter by genre, and manage your personal Watchlist and Continue Watching library.",
   applicationName: "CineFlow",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "CineFlow",
+  },
+  formatDetection: {
+    telephone: false,
+  },
   keywords: [
     "CineFlow",
     "movies",

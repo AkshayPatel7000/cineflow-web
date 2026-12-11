@@ -130,7 +130,7 @@ export function HomeClient() {
             <div className="row-heading">
               <h2>Browse by Genre</h2>
               <div className="row-heading-right">
-                <div className="row-scroll-controls">
+                <div className="home-genre-tabs">
                   {(
                     [
                       { id: "movie", label: "Movies" },

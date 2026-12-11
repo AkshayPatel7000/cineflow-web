@@ -373,7 +373,7 @@ export function DetailsClient() {
             <div className="details-actions">
               <button
                 type="button"
-                className="primary-button"
+                className="primary-button details-play-btn"
                 onClick={() =>
                   launchPlayer(
                     progress?.season || 1,
