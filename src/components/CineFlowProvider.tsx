@@ -8,7 +8,8 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { pruneExpiredCache } from "@/lib/cache";
+import { pruneExpiredCache, syncVersionedCache } from "@/lib/cache";
+import { APP_VERSION } from "@/lib/config";
 import { markWatched, saveProgress } from "@/lib/history";
 import { isOnline, onStatusChange } from "@/lib/network";
 import { DEFAULT_SETTINGS, getSettings, saveSettings } from "@/lib/storage";
@@ -123,7 +124,9 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
       setSettings(loaded);
       applySettingsToDom(loaded);
     });
-    pruneExpiredCache().catch(() => {});
+    syncVersionedCache(APP_VERSION)
+      .then(() => pruneExpiredCache())
+      .catch(() => {});
 
     // Sync initial online state asynchronously
     Promise.resolve().then(() => {

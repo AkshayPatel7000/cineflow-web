@@ -113,3 +113,20 @@ export async function clearAllCache(): Promise<void> {
   inflightRequests.clear();
   return clearStore(STORE);
 }
+
+const VERSION_STORAGE_KEY = "cineflow_app_version";
+
+export async function syncVersionedCache(appVersion: string): Promise<void> {
+  if (typeof window === "undefined") return;
+  try {
+    const prev = window.localStorage.getItem(VERSION_STORAGE_KEY);
+    if (prev && prev !== appVersion) {
+      await clearAllCache();
+    }
+    if (prev !== appVersion) {
+      window.localStorage.setItem(VERSION_STORAGE_KEY, appVersion);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}

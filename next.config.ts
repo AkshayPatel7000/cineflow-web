@@ -1,9 +1,17 @@
+import fs from "node:fs";
 import type { NextConfig } from "next";
+
+const pkg = JSON.parse(
+  fs.readFileSync(new URL("./package.json", import.meta.url), "utf8")
+) as { version?: string };
 
 const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: false,
   poweredByHeader: false,
+  env: {
+    NEXT_PUBLIC_APP_VERSION: pkg.version || "1.0.0",
+  },
   images: {
     unoptimized: true,
     remotePatterns: [

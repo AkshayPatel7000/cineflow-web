@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useCineFlow } from "@/components/CineFlowProvider";
 import { clearAllCache } from "@/lib/cache";
+import { APP_VERSION } from "@/lib/config";
 import { formatBytes } from "@/lib/format";
 import { clearHistory } from "@/lib/history";
 import { estimateStorageUsage } from "@/lib/storage";
@@ -62,6 +63,9 @@ export function SettingsClient() {
     <div className="screen-container">
       <div className="screen-header">
         <h1 className="screen-title">Settings</h1>
+        <span className="version-pill" aria-label={`App version ${APP_VERSION}`}>
+          v{APP_VERSION}
+        </span>
       </div>
 
       <div className="settings-layout">
@@ -126,7 +130,15 @@ export function SettingsClient() {
         </section>
 
         <section className="settings-card">
-          <h3>Storage &amp; Cache</h3>
+          <h3>Storage, Cache &amp; App</h3>
+
+          <div className="setting-row">
+            <div className="setting-label">
+              <strong>App Version</strong>
+              <span>CineFlow Web · Current release</span>
+            </div>
+            <span className="version-pill">v{APP_VERSION}</span>
+          </div>
 
           <div className="setting-row">
             <div className="setting-label">

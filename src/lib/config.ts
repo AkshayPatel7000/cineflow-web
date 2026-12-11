@@ -1,4 +1,7 @@
+export const APP_VERSION = process.env.NEXT_PUBLIC_APP_VERSION || "1.0.0";
+
 export const CINEFLOW_CONFIG = {
+  version: APP_VERSION,
   tmdbApiKey:
     process.env.NEXT_PUBLIC_TMDB_API_KEY || "6391b7b05ac7c73cbc4ae9449c259979",
   tmdbBaseUrl: "https://api.themoviedb.org/3",
