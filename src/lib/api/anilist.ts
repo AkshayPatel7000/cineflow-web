@@ -111,7 +111,10 @@ async function graphql<T>(
   cacheKey: string,
   ttlKind: "trending" | "details" = "trending"
 ): Promise<T> {
-  const url = CINEFLOW_CONFIG.anilistUrl || "https://graphql.anilist.co";
+  const url =
+    typeof window !== "undefined"
+      ? "/api/anilist"
+      : CINEFLOW_CONFIG.anilistUrl || "https://graphql.anilist.co";
   const fetcher = async (): Promise<T> => {
     const res = await fetchWithRetry(
       url,
@@ -123,7 +126,7 @@ async function graphql<T>(
         },
         body: JSON.stringify({ query, variables }),
       },
-      { retries: 3, baseDelayMs: 500 }
+      { retries: 1, baseDelayMs: 400, timeoutMs: 6500 }
     );
     if (!res.ok) {
       throw new Error(`AniList request failed (${res.status})`);

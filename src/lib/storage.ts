@@ -67,6 +67,20 @@ function openDatabase(): Promise<IDBDatabase | null> {
       return;
     }
 
+    let settled = false;
+    const finish = (db: IDBDatabase | null, fallback = false) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(guardTimer);
+      if (fallback) usingFallback = true;
+      resolve(db);
+    };
+
+    // Never allow a blocked/stalled IndexedDB open to hang the app indefinitely
+    const guardTimer = setTimeout(() => {
+      finish(null, true);
+    }, 1500);
+
     try {
       const req = idb.open(
         CINEFLOW_CONFIG.db.name || "CineFlowDB",
@@ -96,16 +110,18 @@ function openDatabase(): Promise<IDBDatabase | null> {
       };
 
       req.onsuccess = (event) => {
-        resolve((event.target as IDBOpenDBRequest).result);
+        finish((event.target as IDBOpenDBRequest).result, false);
       };
 
       req.onerror = () => {
-        usingFallback = true;
-        resolve(null);
+        finish(null, true);
+      };
+
+      req.onblocked = () => {
+        finish(null, true);
       };
     } catch {
-      usingFallback = true;
-      resolve(null);
+      finish(null, true);
     }
   });
 

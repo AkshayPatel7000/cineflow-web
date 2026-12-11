@@ -155,35 +155,74 @@ export function HomeClient() {
   const loadHome = useCallback(
     async (silent = false) => {
       if (!silent) setLoading(true);
-      const [cw, wl, tm, ptv, trm, ta, mg, tg, ag] = await Promise.all([
+
+      let settledRemote = 0;
+      const totalRemote = hasTmdb ? 4 : 1;
+      let resolvedFirstFeed = false;
+
+      const markFeedSettled = (hasItems: boolean) => {
+        settledRemote += 1;
+        if (hasItems && !resolvedFirstFeed) {
+          resolvedFirstFeed = true;
+          setLoading(false);
+        } else if (settledRemote >= totalRemote) {
+          setLoading(false);
+        }
+      };
+
+      const localTask = Promise.all([
         safeCall(getContinueWatching(20), []),
         safeCall(getAllWatchlist(), []),
-        hasTmdb
-          ? safeCall(getTrending("movie", "week"), { results: [] })
-          : Promise.resolve({ results: [] }),
-        hasTmdb
-          ? safeCall(getPopularTv(1), { results: [] })
-          : Promise.resolve({ results: [] }),
-        hasTmdb
-          ? safeCall(getTopRatedMovies(1), { results: [] })
-          : Promise.resolve({ results: [] }),
-        safeCall(getTrendingAnime(1, 20), { results: [] }),
-        hasTmdb ? safeCall(getMovieGenres(), []) : Promise.resolve([]),
-        hasTmdb ? safeCall(getTvGenres(), []) : Promise.resolve([]),
-        safeCall(getAnimeGenres(), []),
-      ]);
+      ]).then(([cw, wl]) => {
+        const normCw = cw.map((item) => normalizeItem(item));
+        const normWl = wl.map((item) => normalizeItem(item));
+        setContinueWatching(normCw);
+        setWatchlist(normWl);
+        if (normCw.length > 0 || normWl.length > 0) {
+          setLoading(false);
+        }
+      });
 
-      setContinueWatching(cw.map((item) => normalizeItem(item)));
-      setWatchlist(wl.map((item) => normalizeItem(item)));
-      setTrendingMovies(tm.results || []);
-      setPopularTv(ptv.results || []);
-      setTopRatedMovies(trm.results || []);
-      setTrendingAnime(ta.results || []);
-      setMovieGenres(mg);
-      setTvGenres(tg);
-      setAnimeGenres(
-        ag.filter((g) => g !== "Hentai").map((g) => ({ id: g, name: g }))
+      const tasks: Promise<unknown>[] = [localTask];
+
+      if (hasTmdb) {
+        tasks.push(
+          safeCall(getTrending("movie", "week"), { results: [] }).then((res) => {
+            const list = res.results || [];
+            setTrendingMovies(list);
+            markFeedSettled(list.length > 0);
+          })
+        );
+        tasks.push(
+          safeCall(getPopularTv(1), { results: [] }).then((res) => {
+            const list = res.results || [];
+            setPopularTv(list);
+            markFeedSettled(list.length > 0);
+          })
+        );
+        tasks.push(
+          safeCall(getTopRatedMovies(1), { results: [] }).then((res) => {
+            const list = res.results || [];
+            setTopRatedMovies(list);
+            markFeedSettled(list.length > 0);
+          })
+        );
+        safeCall(getMovieGenres(), []).then((mg) => setMovieGenres(mg));
+        safeCall(getTvGenres(), []).then((tg) => setTvGenres(tg));
+      }
+
+      tasks.push(
+        safeCall(getTrendingAnime(1, 20), { results: [] }).then((res) => {
+          const list = res.results || [];
+          setTrendingAnime(list);
+          markFeedSettled(list.length > 0);
+        })
       );
+      safeCall(getAnimeGenres(), []).then((ag) =>
+        setAnimeGenres(ag.filter((g) => g !== "Hentai").map((g) => ({ id: g, name: g })))
+      );
+
+      await Promise.all(tasks);
       setLoading(false);
     },
     [hasTmdb]

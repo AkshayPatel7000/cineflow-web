@@ -9,9 +9,15 @@ function buildTmdbUrl(
   params?: Record<string, string | number | boolean | undefined | null>
 ): string {
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
-  const url = new URL(`${CINEFLOW_CONFIG.tmdbBaseUrl}${cleanPath}`);
+  const isBrowser = typeof window !== "undefined";
 
-  url.searchParams.set("api_key", CINEFLOW_CONFIG.tmdbApiKey || "");
+  const url = isBrowser
+    ? new URL(`/api/tmdb${cleanPath}`, window.location.origin)
+    : new URL(`${CINEFLOW_CONFIG.tmdbBaseUrl}${cleanPath}`);
+
+  if (!isBrowser) {
+    url.searchParams.set("api_key", CINEFLOW_CONFIG.tmdbApiKey || "");
+  }
   url.searchParams.set("language", CINEFLOW_CONFIG.tmdbLanguage || "en-US");
 
   if (params) {
@@ -28,7 +34,7 @@ async function fetchJsonWithRetry<T>(url: string): Promise<T> {
   const res = await fetchWithRetry(
     url,
     { method: "GET", headers: { Accept: "application/json" } },
-    { retries: 3, baseDelayMs: 500 }
+    { retries: 1, baseDelayMs: 400, timeoutMs: 6500 }
   );
   if (!res.ok) {
     throw new Error(`TMDB request failed (${res.status})`);
