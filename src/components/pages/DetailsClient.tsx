@@ -228,6 +228,25 @@ export function DetailsClient() {
     });
   };
 
+  const handleWatchTrailer = () => {
+    if (!item?.trailerKey) return;
+    const ytUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(item.trailerKey)}`;
+    const isMobile =
+      typeof window !== "undefined" &&
+      (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        window.matchMedia("(max-width: 768px)").matches);
+
+    if (isMobile) {
+      const popup = window.open(ytUrl, "_blank", "noopener,noreferrer");
+      if (!popup) {
+        window.location.href = ytUrl;
+      }
+      return;
+    }
+
+    setTrailerOpen(true);
+  };
+
   const handleToggleWatchlist = async () => {
     try {
       const res = await toggleWatchlist(item);
@@ -415,7 +434,7 @@ export function DetailsClient() {
                 <button
                   type="button"
                   className="secondary-button"
-                  onClick={() => setTrailerOpen(true)}
+                  onClick={handleWatchTrailer}
                 >
                   <VideoIcon size={16} />
                   <span>Watch Trailer</span>
@@ -707,14 +726,28 @@ export function DetailsClient() {
           <div className="trailer-dialog">
             <div className="trailer-header">
               <h3 className="trailer-title">{item.title} — Trailer</h3>
-              <button
-                type="button"
-                className="player-icon-btn"
-                aria-label="Close trailer"
-                onClick={() => setTrailerOpen(false)}
-              >
-                <CloseIcon size={16} />
-              </button>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <a
+                  href={`https://www.youtube.com/watch?v=${encodeURIComponent(
+                    item.trailerKey
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="player-icon-btn"
+                  aria-label="Open in YouTube"
+                  title="Open in YouTube"
+                >
+                  <ExternalLinkIcon size={15} />
+                </a>
+                <button
+                  type="button"
+                  className="player-icon-btn"
+                  aria-label="Close trailer"
+                  onClick={() => setTrailerOpen(false)}
+                >
+                  <CloseIcon size={16} />
+                </button>
+              </div>
             </div>
             <div className="trailer-frame-wrap">
               <iframe
