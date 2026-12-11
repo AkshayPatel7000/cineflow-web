@@ -1,0 +1,460 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
+import { useCineFlow } from "@/components/CineFlowProvider";
+import { ContentRow } from "@/components/ContentRow";
+import { EpisodeList } from "@/components/EpisodeList";
+import {
+  ArrowLeftIcon,
+  CheckIcon,
+  ClockIcon,
+  CloseIcon,
+  PlayIcon,
+  PlusIcon,
+  StarIcon,
+  UserIcon,
+  VideoIcon,
+} from "@/components/Icons";
+import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
+import { getAnimeDetails } from "@/lib/api/anilist";
+import { getBackdropUrl, getPosterUrl, tmdbImageUrl } from "@/lib/api/image";
+import { getMovieDetails, getTvDetails, normalizeTmdbItem } from "@/lib/api/tmdb";
+import { hasValidTmdbKey } from "@/lib/config";
+import { formatRating, formatTime, formatYear } from "@/lib/format";
+import { getProgress } from "@/lib/history";
+import type {
+  EpisodeProgressRecord,
+  HistoryRecord,
+  MediaItem,
+  MediaSource,
+  MediaType,
+} from "@/lib/types";
+import { isSavedInWatchlist, toggleWatchlist } from "@/lib/watchlist";
+
+function extractGenreLinks(
+  genres: MediaItem["genres"]
+): Array<{ id: string; name: string }> {
+  if (!Array.isArray(genres) || !genres.length) return [];
+  return genres
+    .slice(0, 5)
+    .map((g) => {
+      if (typeof g === "string") return { id: g, name: g };
+      if (typeof g === "object" && g?.name) {
+        return { id: String(g.id ?? g.name), name: g.name };
+      }
+      return null;
+    })
+    .filter((g): g is { id: string; name: string } => Boolean(g));
+}
+
+function formatRuntimeMinutes(minutes: number | null | undefined, mediaType: MediaType): string {
+  if (!minutes || minutes <= 0) return "";
+  if (mediaType === "tv" || mediaType === "anime") {
+    return `${minutes}m / ep`;
+  }
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return h > 0 ? `${h}h ${m}m` : `${m}m`;
+}
+
+export function DetailsClient() {
+  const params = useParams<{ source: string; type: string; id: string }>();
+  const router = useRouter();
+  const { openPlayer, showToast } = useCineFlow();
+
+  const source = decodeURIComponent(params.source || "tmdb") as MediaSource;
+  const mediaType = decodeURIComponent(params.type || "movie") as MediaType;
+  const id = decodeURIComponent(params.id || "");
+
+  const [item, setItem] = useState<MediaItem | null>(null);
+  const [saved, setSaved] = useState(false);
+  const [progress, setProgress] = useState<HistoryRecord | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [trailerOpen, setTrailerOpen] = useState(false);
+
+  const loadDetails = useCallback(async () => {
+    if (!id) {
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setError(null);
+    try {
+      let detailed: MediaItem;
+      if (mediaType === "anime" || source === "anilist") {
+        detailed = await getAnimeDetails(id);
+      } else if (!hasValidTmdbKey()) {
+        throw new Error(
+          "TMDB API key is missing. Set NEXT_PUBLIC_TMDB_API_KEY in .env.local."
+        );
+      } else if (mediaType === "tv") {
+        detailed = await getTvDetails(id);
+      } else {
+        detailed = await getMovieDetails(id);
+      }
+
+      const [isSaved, prog] = await Promise.all([
+        isSavedInWatchlist(detailed.source, detailed.mediaType, detailed.contentId).catch(
+          () => false
+        ),
+        getProgress(detailed.source, detailed.contentId, detailed.mediaType).catch(
+          () => null
+        ),
+      ]);
+
+      setItem(detailed);
+      setSaved(Boolean(isSaved));
+      setProgress(prog);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load details.");
+    } finally {
+      setLoading(false);
+    }
+  }, [id, mediaType, source]);
+
+  useEffect(() => {
+    Promise.resolve().then(() => loadDetails());
+  }, [loadDetails]);
+
+  useEffect(() => {
+    if (!trailerOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setTrailerOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [trailerOpen]);
+
+  if (loading) {
+    return <LoadingState message="Loading details…" />;
+  }
+
+  if (error) {
+    return (
+      <div className="screen-container">
+        <ErrorState message={error} onRetry={loadDetails} />
+      </div>
+    );
+  }
+
+  if (!item) {
+    return (
+      <div className="screen-container">
+        <EmptyState
+          title="Title not found"
+          subtitle="Select a movie, series, or anime to view details."
+        />
+      </div>
+    );
+  }
+
+  const backdropUrl = getBackdropUrl(item) || getPosterUrl(item);
+  const posterUrl = getPosterUrl(item);
+  const rating = formatRating(item);
+  const year = formatYear(item);
+  const runtimeLabel = formatRuntimeMinutes(item.runtime, item.mediaType);
+  const genreLinks = extractGenreLinks(item.genres);
+
+  const hasResume = Boolean(
+    progress && !progress.completed && progress.currentTime > 0
+  );
+  const playLabel = hasResume
+    ? `Resume (${formatTime(progress!.currentTime)})`
+    : "Play";
+
+  const launchPlayer = (
+    season?: number,
+    episode?: number,
+    epTitle?: string,
+    epProg?: EpisodeProgressRecord | HistoryRecord | null
+  ) => {
+    openPlayer(item, {
+      season: season || progress?.season || 1,
+      episode: episode || progress?.episode || 1,
+      episodeTitle: epTitle || "",
+      startTime: epProg ? epProg.currentTime : progress ? progress.currentTime : 0,
+      onClose: () => {
+        loadDetails();
+      },
+    });
+  };
+
+  const handleToggleWatchlist = async () => {
+    try {
+      const res = await toggleWatchlist(item);
+      setSaved(res.saved);
+      showToast(res.saved ? "Added to My List" : "Removed from My List");
+    } catch {
+      showToast("Could not update My List");
+    }
+  };
+
+  const rawSimilar = item.raw?.similar as { results?: unknown[] } | undefined;
+  const similarItems: MediaItem[] =
+    item.recommendations && item.recommendations.length
+      ? item.recommendations
+      : Array.isArray(rawSimilar?.results)
+      ? rawSimilar.results.map((s) => normalizeTmdbItem(s, item.mediaType))
+      : [];
+
+  const facts: Array<{ label: string; value: string }> = [];
+  if (item.director) {
+    facts.push({
+      label: item.mediaType === "tv" ? "Creator" : "Director",
+      value: item.director,
+    });
+  }
+  if (item.studios && item.studios.length > 0) {
+    facts.push({
+      label: item.mediaType === "anime" ? "Studio" : "Production",
+      value: item.studios.join(", "),
+    });
+  }
+  if (item.status) {
+    facts.push({ label: "Status", value: item.status });
+  }
+  if (item.numberOfSeasons) {
+    facts.push({
+      label: "Seasons",
+      value: `${item.numberOfSeasons} Season${item.numberOfSeasons > 1 ? "s" : ""}`,
+    });
+  }
+  if (item.originalLanguage) {
+    facts.push({ label: "Language", value: item.originalLanguage });
+  }
+
+  return (
+    <div className="details-screen">
+      {backdropUrl && (
+        <div
+          className="details-backdrop"
+          style={{ backgroundImage: `url("${backdropUrl}")` }}
+        />
+      )}
+
+      <div className="details-content">
+        <div className="details-back-wrap">
+          <button
+            type="button"
+            className="secondary-button"
+            onClick={() => router.back()}
+          >
+            <ArrowLeftIcon size={16} />
+            <span>Back</span>
+          </button>
+        </div>
+
+        <div className="details-hero-grid">
+          <div className="details-poster">
+            {posterUrl ? (
+              <Image
+                unoptimized
+                src={posterUrl}
+                alt={item.title}
+                fill
+                sizes="230px"
+                style={{ objectFit: "cover" }}
+              />
+            ) : (
+              <div className="poster-placeholder">CF</div>
+            )}
+          </div>
+
+          <div className="details-info">
+            <p className="eyebrow">{(item.mediaType || "movie").toUpperCase()}</p>
+            <h1 className="details-title">{item.title}</h1>
+
+            {item.tagline && (
+              <p className="details-tagline">&ldquo;{item.tagline}&rdquo;</p>
+            )}
+
+            <div className="meta-line">
+              {rating && (
+                <span className="meta-badge details-meta-item">
+                  <StarIcon size={12} />
+                  <span>{rating}</span>
+                </span>
+              )}
+              {year && <span>{year}</span>}
+              {runtimeLabel && (
+                <span className="details-meta-item">
+                  <ClockIcon size={14} />
+                  <span>{runtimeLabel}</span>
+                </span>
+              )}
+              {item.episodes && <span>{item.episodes} Episodes</span>}
+            </div>
+
+            {genreLinks.length > 0 && (
+              <div className="details-genre-links">
+                {genreLinks.map((g) => (
+                  <Link
+                    key={g.id}
+                    href={`/genres?type=${encodeURIComponent(
+                      item.mediaType || "movie"
+                    )}&genre=${encodeURIComponent(g.id)}`}
+                    className="details-genre-link"
+                  >
+                    {g.name}
+                  </Link>
+                ))}
+              </div>
+            )}
+
+            <p className="details-overview">
+              {item.overview || "No synopsis available."}
+            </p>
+
+            {facts.length > 0 && (
+              <div className="details-facts">
+                {facts.map((f) => (
+                  <div key={f.label}>
+                    <span className="details-fact-label">{f.label}</span>
+                    <span className="details-fact-value">{f.value}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <div className="details-actions">
+              <button
+                type="button"
+                className="primary-button"
+                onClick={() =>
+                  launchPlayer(
+                    progress?.season || 1,
+                    progress?.episode || 1,
+                    "",
+                    progress
+                  )
+                }
+              >
+                <PlayIcon size={15} />
+                <span>{playLabel}</span>
+              </button>
+
+              {item.trailerKey && (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => setTrailerOpen(true)}
+                >
+                  <VideoIcon size={16} />
+                  <span>Watch Trailer</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={handleToggleWatchlist}
+              >
+                {saved ? <CheckIcon size={16} /> : <PlusIcon size={16} />}
+                <span>{saved ? "In My List" : "My List"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {(item.mediaType === "tv" || item.mediaType === "anime") && (
+          <EpisodeList
+            item={item}
+            onPlayEpisode={(seasonNum, episodeNum, epTitle, epProg) =>
+              launchPlayer(seasonNum, episodeNum, epTitle, epProg)
+            }
+          />
+        )}
+
+        {item.cast && item.cast.length > 0 && (
+          <section className="cast-section" aria-label="Cast">
+            <div className="row-heading">
+              <h2>Top Cast</h2>
+              <span className="row-count">
+                {String(item.cast.length).padStart(2, "0")} CREDITS
+              </span>
+            </div>
+            <div className="cast-strip">
+              {item.cast.map((person) => {
+                const profileUrl = person.profilePath
+                  ? tmdbImageUrl(person.profilePath, "w185")
+                  : "";
+                return (
+                  <div key={person.id} className="cast-card">
+                    <div className="cast-avatar">
+                      {profileUrl ? (
+                        <Image
+                          unoptimized
+                          src={profileUrl}
+                          alt={person.name}
+                          fill
+                          sizes="132px"
+                          style={{ objectFit: "cover" }}
+                        />
+                      ) : (
+                        <UserIcon size={28} />
+                      )}
+                    </div>
+                    <span className="cast-name">{person.name}</span>
+                    {person.character && (
+                      <span className="cast-character">{person.character}</span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {similarItems.length > 0 && (
+          <div style={{ marginTop: "40px" }}>
+            <ContentRow
+              title="More Like This"
+              items={similarItems.slice(0, 15)}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Official Trailer Modal */}
+      {trailerOpen && item.trailerKey && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${item.title} Trailer`}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setTrailerOpen(false);
+          }}
+        >
+          <div className="trailer-dialog">
+            <div className="trailer-header">
+              <h3 className="trailer-title">{item.title} — Trailer</h3>
+              <button
+                type="button"
+                className="player-icon-btn"
+                aria-label="Close trailer"
+                onClick={() => setTrailerOpen(false)}
+              >
+                <CloseIcon size={16} />
+              </button>
+            </div>
+            <div className="trailer-frame-wrap">
+              <iframe
+                src={`https://www.youtube.com/embed/${encodeURIComponent(
+                  item.trailerKey
+                )}?autoplay=1&rel=0`}
+                title={`${item.title} Official Trailer`}
+                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                allowFullScreen
+              />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

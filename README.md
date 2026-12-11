@@ -1,36 +1,35 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# CineFlow Web — Next.js Personal Media Discovery App
+
+A minimal, cinematic Next.js web application adapted from the `CineFlowTV` LG webOS application. CineFlow Web uses the same design system, TMDB v3 and AniList GraphQL APIs, IndexedDB local library/caching (`CineFlowDB`), and Vidly Pro player integration, tailored for desktop and mobile web browsers.
+
+## Features
+
+- **Cinematic Design System**: `#0B0C0F` cinema background (plus `AMOLED` and `Slate` themes), `#17191E` surfaces, `#D6B88A` warm gold accents, `#F2F0EB` primary text, 16:9 hero banners, and 2:3 poster cards.
+- **Responsive Web Navigation**: Sticky translucent navbar with mobile drawer menu, horizontal content rows with scroll controls, and deep-linked App Router pages (`/`, `/movies`, `/tv`, `/anime`, `/watchlist`, `/search`, `/settings`, `/details/[source]/[type]/[id]`).
+- **Catalogue & Discovery**:
+  - **Home (`/`)**: Hero banner, Continue Watching, Trending Movies, Popular TV Shows, Anime Trending, Top Rated Movies, and My Watchlist.
+  - **Movies (`/movies`) & TV Shows (`/tv`)**: TMDB v3 discovery with genre, release year, rating, and sort/category filters, plus season/episode selection with stills and watched/resume indicators.
+  - **Anime (`/anime`)**: AniList GraphQL discovery and details.
+  - **Search (`/search`)**: 400ms debounced search across Movies, TV Shows, and Anime with URL query syncing (`?q=...`).
+- **Local Library & Caching**: IndexedDB storage (`watchlist`, `watch_history`, `episode_progress`, `settings`, `metadata_cache`) with 6h trending / 24h details TTL and `localStorage` fallback.
+- **Vidly Pro Player**: Full-screen embedded iframe player overlay with origin-checked `VIDLY_PLAYER_EVENT` / `SYNC_HISTORY` progress tracking, Reload/Open Tab controls, and `Escape` shortcut.
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
+cd cineflow-web
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000) in your browser.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Environment Variables
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Set your TMDB v3 API key in `.env.local` (see `.env.example`):
 
-## Learn More
+```env
+NEXT_PUBLIC_TMDB_API_KEY=your_tmdb_v3_api_key
+```
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+> **Attribution & Authorization:** TMDB requires attribution for non-commercial API use. Only stream or embed content you are authorized to watch or distribute.
