@@ -53,6 +53,19 @@ export function useCineFlow(): CineFlowContextValue {
   return ctx;
 }
 
+const PLAYER_FUNNY_QUIPS = [
+  "Popping the popcorn… don't eat it all before the intro.",
+  "Bribing the hamsters to spin the stream faster…",
+  "Negotiating with the buffering gods…",
+  "Shushing the people talking in the front row…",
+  "Untangling HDMI cables in the cloud…",
+  "Polishing the pixels to 4K shine…",
+  "Warming up the projector bulb…",
+  "Asking the server nicely to hurry up…",
+  "Hiding spoilers from your peripheral vision…",
+  "Convincing the ads to stay outside…",
+];
+
 function applySettingsToDom(next: UserSettings) {
   if (typeof document === "undefined") return;
   const body = document.body;
@@ -101,12 +114,23 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
     error: null,
   });
   const [iframeKey, setIframeKey] = useState(0);
+  const [quipIndex, setQuipIndex] = useState(0);
   const loadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const playerRef = useRef(player);
 
   useEffect(() => {
     playerRef.current = player;
   }, [player]);
+
+  useEffect(() => {
+    if (!player.open || !player.loading || player.error) return;
+    const startIdx = Math.floor(Math.random() * PLAYER_FUNNY_QUIPS.length);
+    Promise.resolve().then(() => setQuipIndex(startIdx));
+    const timer = setInterval(() => {
+      setQuipIndex((prev) => (prev + 1) % PLAYER_FUNNY_QUIPS.length);
+    }, 4500);
+    return () => clearInterval(timer);
+  }, [player.open, player.loading, player.error]);
 
   const showToast = useCallback((message: string, durationMs = 3200) => {
     setToastMsg(message);
@@ -564,12 +588,36 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
 
             {player.loading && !player.error && (
               <div className="player-overlay-state" role="status" aria-label="Connecting to player">
-                <div className="skeleton-player-bars" aria-hidden="true">
-                  <span className="skeleton-box" />
-                  <span className="skeleton-box" />
-                  <span className="skeleton-box" />
+                <div className="popcorn-loader" aria-hidden="true">
+                  <span className="popcorn-kernel popcorn-k1" />
+                  <span className="popcorn-kernel popcorn-k2" />
+                  <span className="popcorn-kernel popcorn-k3" />
+                  <svg
+                    className="popcorn-bucket"
+                    width="54"
+                    height="54"
+                    viewBox="0 0 64 64"
+                    fill="none"
+                  >
+                    <circle cx="24" cy="22" r="7" fill="#F1DFBE" />
+                    <circle cx="33" cy="19" r="8" fill="#FFF3D6" />
+                    <circle cx="41" cy="23" r="6.5" fill="#E6CFA8" />
+                    <path
+                      d="M16 26H48L43 56C42.7 57.7 41.2 59 39.5 59H24.5C22.8 59 21.3 57.7 21 56L16 26Z"
+                      fill="#1D2029"
+                      stroke="#D6B88A"
+                      strokeWidth="2.5"
+                      strokeLinejoin="round"
+                    />
+                    <path d="M25 27L27 58" stroke="#D6B88A" strokeOpacity="0.65" strokeWidth="2.5" strokeLinecap="round" />
+                    <path d="M32 27V58" stroke="#D6B88A" strokeOpacity="0.65" strokeWidth="2.5" strokeLinecap="round" />
+                    <path d="M39 27L37 58" stroke="#D6B88A" strokeOpacity="0.65" strokeWidth="2.5" strokeLinecap="round" />
+                  </svg>
                 </div>
-                <p>Connecting to player…</p>
+                <p className="player-loading-title">Connecting to player…</p>
+                <p key={quipIndex} className="player-funny-quip">
+                  {PLAYER_FUNNY_QUIPS[quipIndex]}
+                </p>
               </div>
             )}
 

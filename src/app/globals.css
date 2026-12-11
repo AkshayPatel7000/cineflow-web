@@ -1315,6 +1315,142 @@ a {
   border-radius: 4px;
 }
 
+/* Funny Player Popcorn Loader */
+.popcorn-loader {
+  position: relative;
+  width: 72px;
+  height: 76px;
+  display: grid;
+  place-items: end center;
+  margin-bottom: 6px;
+}
+
+.popcorn-bucket {
+  transform-origin: center bottom;
+  animation: bucketWiggle 1.4s ease-in-out infinite;
+  filter: drop-shadow(0 8px 18px rgba(214, 184, 138, 0.2));
+}
+
+.popcorn-kernel {
+  position: absolute;
+  top: 16px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50% 45% 55% 45%;
+  background: radial-gradient(circle at 35% 35%, #fff6dc 0%, #e6cfa8 70%, #b59259 100%);
+  opacity: 0;
+}
+
+.popcorn-k1 {
+  left: 20px;
+  animation: popcornPopLeft 1.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.popcorn-k2 {
+  left: 32px;
+  animation: popcornPopCenter 1.5s cubic-bezier(0.22, 1, 0.36, 1) 0.35s infinite;
+}
+
+.popcorn-k3 {
+  right: 18px;
+  animation: popcornPopRight 1.5s cubic-bezier(0.22, 1, 0.36, 1) 0.7s infinite;
+}
+
+@keyframes bucketWiggle {
+  0%, 100% {
+    transform: rotate(-3deg) translateY(0);
+  }
+  25% {
+    transform: rotate(3deg) translateY(-3px);
+  }
+  50% {
+    transform: rotate(-2deg) translateY(0);
+  }
+  75% {
+    transform: rotate(4deg) translateY(-4px);
+  }
+}
+
+@keyframes popcornPopLeft {
+  0% {
+    transform: translate3d(0, 10px, 0) scale(0.5);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  70% {
+    transform: translate3d(-14px, -22px, 0) rotate(-90deg) scale(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(-20px, 4px, 0) rotate(-160deg) scale(0.7);
+    opacity: 0;
+  }
+}
+
+@keyframes popcornPopCenter {
+  0% {
+    transform: translate3d(0, 10px, 0) scale(0.5);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  65% {
+    transform: translate3d(2px, -28px, 0) rotate(80deg) scale(1.15);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(6px, 2px, 0) rotate(180deg) scale(0.7);
+    opacity: 0;
+  }
+}
+
+@keyframes popcornPopRight {
+  0% {
+    transform: translate3d(0, 10px, 0) scale(0.5);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  70% {
+    transform: translate3d(14px, -20px, 0) rotate(100deg) scale(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(20px, 6px, 0) rotate(190deg) scale(0.7);
+    opacity: 0;
+  }
+}
+
+.player-loading-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.player-funny-quip {
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+  color: var(--accent);
+  max-width: 380px;
+  animation: quipFadeIn 280ms ease both;
+}
+
+@keyframes quipFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 @media (max-width: 768px) {
   .skeleton-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
