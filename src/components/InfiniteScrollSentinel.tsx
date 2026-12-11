@@ -50,9 +50,14 @@ export function InfiniteScrollSentinel({
   return (
     <div ref={sentinelRef} className="infinite-scroll-status">
       {loadingMore && (
-        <div className="infinite-loading-row" role="status">
-          <div className="spinner spinner-sm" aria-hidden="true" />
-          <span>Loading more…</span>
+        <div className="skeleton-load-more" role="status" aria-label="Loading more">
+          <span className="sr-only">Loading more…</span>
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div key={i} className="skeleton-card">
+              <div className="skeleton-box skeleton-poster" />
+              <div className="skeleton-box skeleton-line skeleton-line-lg" />
+            </div>
+          ))}
         </div>
       )}
 

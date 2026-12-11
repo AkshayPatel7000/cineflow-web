@@ -563,8 +563,12 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
             )}
 
             {player.loading && !player.error && (
-              <div className="player-overlay-state">
-                <div className="spinner" aria-hidden="true" />
+              <div className="player-overlay-state" role="status" aria-label="Connecting to player">
+                <div className="skeleton-player-bars" aria-hidden="true">
+                  <span className="skeleton-box" />
+                  <span className="skeleton-box" />
+                  <span className="skeleton-box" />
+                </div>
                 <p>Connecting to player…</p>
               </div>
             )}

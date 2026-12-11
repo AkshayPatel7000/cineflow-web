@@ -97,7 +97,7 @@ export default function DetailsPage({ params }: { params: DetailParams }) {
       <Suspense fallback={null}>
         <DetailJsonLd params={params} />
       </Suspense>
-      <Suspense fallback={<LoadingState message="Loading details…" />}>
+      <Suspense fallback={<LoadingState message="Loading details…" variant="details" />}>
         <DetailsClient />
       </Suspense>
     </>

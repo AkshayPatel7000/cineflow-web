@@ -95,6 +95,10 @@ export function DetailsClient() {
     () => initialDetail?.selectedRegion || ""
   );
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }, [source, mediaType, id]);
+
   const loadDetails = useCallback(async (silent = false) => {
     if (!id) {
       setLoading(false);
@@ -169,7 +173,7 @@ export function DetailsClient() {
   }, [trailerOpen]);
 
   if (loading) {
-    return <LoadingState message="Loading details…" />;
+    return <LoadingState message="Loading details…" variant="details" />;
   }
 
   if (error) {

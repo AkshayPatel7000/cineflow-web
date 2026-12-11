@@ -317,9 +317,17 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
               )}
             </div>
           ) : loading ? (
-            <div className="global-search-status">
-              <div className="spinner spinner-sm" aria-hidden="true" />
-              <span>Searching “{debouncedQuery}”…</span>
+            <div className="global-search-skeleton-list" role="status" aria-label={`Searching "${debouncedQuery}"`}>
+              <span className="sr-only">Searching “{debouncedQuery}”…</span>
+              {Array.from({ length: 5 }).map((_, i) => (
+                <div key={i} className="global-search-skeleton-row">
+                  <div className="skeleton-box global-search-skeleton-thumb" />
+                  <div className="global-search-skeleton-meta">
+                    <div className="skeleton-box skeleton-line skeleton-line-md" />
+                    <div className="skeleton-box skeleton-line skeleton-line-xs" />
+                  </div>
+                </div>
+              ))}
             </div>
           ) : !visibleList.length ? (
             <div className="global-search-empty">

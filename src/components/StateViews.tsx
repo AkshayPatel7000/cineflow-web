@@ -1,10 +1,50 @@
 import React from "react";
 
-export function LoadingState({ message = "Preparing your cinema…" }: { message?: string }) {
+interface LoadingStateProps {
+  message?: string;
+  variant?: "grid" | "details";
+}
+
+export function LoadingState({
+  message = "Preparing your cinema…",
+  variant = "grid",
+}: LoadingStateProps) {
+  if (variant === "details") {
+    return (
+      <div className="skeleton-details-wrap" role="status" aria-label={message}>
+        <span className="sr-only">{message}</span>
+        <div className="skeleton-details-hero">
+          <div className="skeleton-box skeleton-details-poster" />
+          <div className="skeleton-details-info">
+            <div className="skeleton-box skeleton-line skeleton-line-xs" />
+            <div className="skeleton-box skeleton-line skeleton-line-title" />
+            <div className="skeleton-box skeleton-line skeleton-line-md" />
+            <div className="skeleton-details-actions">
+              <div className="skeleton-box skeleton-btn" />
+              <div className="skeleton-box skeleton-btn" />
+              <div className="skeleton-box skeleton-btn-sm" />
+            </div>
+            <div className="skeleton-box skeleton-line skeleton-line-full" />
+            <div className="skeleton-box skeleton-line skeleton-line-full" />
+            <div className="skeleton-box skeleton-line skeleton-line-lg" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="loading-state" role="status">
-      <div className="spinner" aria-hidden="true" />
-      <p>{message}</p>
+    <div className="skeleton-screen" role="status" aria-label={message}>
+      <span className="sr-only">{message}</span>
+      <div className="skeleton-grid">
+        {Array.from({ length: 12 }).map((_, i) => (
+          <div key={i} className="skeleton-card">
+            <div className="skeleton-box skeleton-poster" />
+            <div className="skeleton-box skeleton-line skeleton-line-lg" />
+            <div className="skeleton-box skeleton-line skeleton-line-sm" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
