@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { InfiniteScrollSentinel } from "@/components/InfiniteScrollSentinel";
 import { MovieCard } from "@/components/MovieCard";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { discoverAnime, getAnimeGenres } from "@/lib/api/anilist";
+import { appendUniqueMedia } from "@/lib/format";
 import { useCurrentYear } from "@/lib/hooks";
 import type { MediaItem } from "@/lib/types";
 import { getViewCache, setViewCache } from "@/lib/view-cache";
@@ -13,12 +14,12 @@ interface AnimeUiSnap {
   genre: string;
   year: string;
   sort: string;
-  page: number;
   genres: string[];
 }
 
 interface AnimeResSnap {
   items: MediaItem[];
+  page: number;
   hasNextPage: boolean;
 }
 
@@ -27,20 +28,23 @@ export function AnimeClient() {
   const initialGenre = savedUi?.genre || "";
   const initialYear = savedUi?.year || "";
   const initialSort = savedUi?.sort || "TRENDING_DESC";
-  const initialPage = savedUi?.page || 1;
-  const initialResKey = `anime:res:${initialGenre}:${initialYear}:${initialSort}:${initialPage}`;
+  const initialResKey = `anime:res:${initialGenre}:${initialYear}:${initialSort}`;
   const initialRes = getViewCache<AnimeResSnap>(initialResKey);
 
   const [genres, setGenres] = useState<string[]>(() => savedUi?.genres || []);
   const [genre, setGenre] = useState(initialGenre);
   const [year, setYear] = useState(initialYear);
   const [sort, setSort] = useState(initialSort);
-  const [page, setPage] = useState(initialPage);
+
+  const [page, setPage] = useState(initialRes?.page || 1);
   const [hasNextPage, setHasNextPage] = useState(initialRes?.hasNextPage || false);
   const [items, setItems] = useState<MediaItem[]>(() => initialRes?.items || []);
   const [loading, setLoading] = useState(!initialRes);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
 
+  const tokenRef = useRef(0);
   const currentYear = useCurrentYear();
   const years = Array.from({ length: currentYear - 1989 }, (_, i) => currentYear - i);
 
@@ -52,55 +56,97 @@ export function AnimeClient() {
   }, [genres.length]);
 
   useEffect(() => {
-    setViewCache<AnimeUiSnap>("anime:ui", { genre, year, sort, page, genres });
-  }, [genre, year, sort, page, genres]);
+    setViewCache<AnimeUiSnap>("anime:ui", { genre, year, sort, genres });
+  }, [genre, year, sort, genres]);
 
-  const loadResults = useCallback(async () => {
-    const resKey = `anime:res:${genre}:${year}:${sort}:${page}`;
+  const loadInitial = useCallback(async () => {
+    const resKey = `anime:res:${genre}:${year}:${sort}`;
     const cached = getViewCache<AnimeResSnap>(resKey);
     if (cached) {
       setItems(cached.items);
+      setPage(cached.page);
       setHasNextPage(cached.hasNextPage);
       setLoading(false);
+      setLoadingMore(false);
       setError(null);
+      setLoadMoreError(null);
       return;
     }
 
+    const token = ++tokenRef.current;
     setLoading(true);
+    setLoadingMore(false);
     setError(null);
+    setLoadMoreError(null);
+
     try {
       const data = await discoverAnime({
-        page,
+        page: 1,
         perPage: 24,
         genre: genre || undefined,
         year: year ? Number(year) : undefined,
         sort,
       });
+      if (token !== tokenRef.current) return;
       const nextItems = data.results || [];
       const nextHasNext = Boolean(data.pageInfo?.hasNextPage);
       setViewCache<AnimeResSnap>(resKey, {
         items: nextItems,
+        page: 1,
         hasNextPage: nextHasNext,
       });
       setItems(nextItems);
+      setPage(1);
       setHasNextPage(nextHasNext);
     } catch (err) {
+      if (token !== tokenRef.current) return;
       setError(err instanceof Error ? err.message : "Failed to load anime.");
     } finally {
-      setLoading(false);
+      if (token === tokenRef.current) setLoading(false);
     }
-  }, [page, genre, year, sort]);
+  }, [genre, year, sort]);
 
   useEffect(() => {
-    Promise.resolve().then(() => loadResults());
-  }, [loadResults]);
+    Promise.resolve().then(() => loadInitial());
+  }, [loadInitial]);
 
-  const handlePageChange = (nextPage: number) => {
-    setPage(nextPage);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+  const loadMore = useCallback(async () => {
+    if (loading || loadingMore || !hasNextPage) return;
+    const nextPage = page + 1;
+    const token = tokenRef.current;
+    const resKey = `anime:res:${genre}:${year}:${sort}`;
+
+    setLoadingMore(true);
+    setLoadMoreError(null);
+
+    try {
+      const data = await discoverAnime({
+        page: nextPage,
+        perPage: 24,
+        genre: genre || undefined,
+        year: year ? Number(year) : undefined,
+        sort,
+      });
+      if (token !== tokenRef.current) return;
+      const nextHasNext = Boolean(data.pageInfo?.hasNextPage);
+      setItems((prev) => {
+        const merged = appendUniqueMedia(prev, data.results || []);
+        setViewCache<AnimeResSnap>(resKey, {
+          items: merged,
+          page: nextPage,
+          hasNextPage: nextHasNext,
+        });
+        return merged;
+      });
+      setPage(nextPage);
+      setHasNextPage(nextHasNext);
+    } catch (err) {
+      if (token !== tokenRef.current) return;
+      setLoadMoreError(err instanceof Error ? err.message : "Failed to load more.");
+    } finally {
+      if (token === tokenRef.current) setLoadingMore(false);
     }
-  };
+  }, [loading, loadingMore, hasNextPage, page, genre, year, sort]);
 
   return (
     <div className="screen-container">
@@ -115,10 +161,7 @@ export function AnimeClient() {
             id="anime-genre"
             className="filter-select"
             value={genre}
-            onChange={(e) => {
-              setGenre(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => setGenre(e.target.value)}
           >
             <option value="">All Genres</option>
             {genres.map((g) => (
@@ -135,10 +178,7 @@ export function AnimeClient() {
             id="anime-year"
             className="filter-select"
             value={year}
-            onChange={(e) => {
-              setYear(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => setYear(e.target.value)}
           >
             <option value="">All Years</option>
             {years.map((y) => (
@@ -155,10 +195,7 @@ export function AnimeClient() {
             id="anime-sort"
             className="filter-select"
             value={sort}
-            onChange={(e) => {
-              setSort(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => setSort(e.target.value)}
           >
             <option value="TRENDING_DESC">Trending</option>
             <option value="POPULARITY_DESC">Most Popular</option>
@@ -170,7 +207,7 @@ export function AnimeClient() {
       {loading ? (
         <LoadingState message="Loading anime…" />
       ) : error ? (
-        <ErrorState message={error} onRetry={loadResults} />
+        <ErrorState message={error} onRetry={loadInitial} />
       ) : !items.length ? (
         <EmptyState title="No anime found" subtitle="Try adjusting your filters." />
       ) : (
@@ -181,29 +218,13 @@ export function AnimeClient() {
             ))}
           </div>
 
-          {(page > 1 || hasNextPage) && (
-            <div className="pagination-bar">
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={page <= 1}
-                onClick={() => handlePageChange(page - 1)}
-              >
-                <ArrowLeftIcon size={15} />
-                <span>Previous</span>
-              </button>
-              <span>Page {page}</span>
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={!hasNextPage}
-                onClick={() => handlePageChange(page + 1)}
-              >
-                <span>Next</span>
-                <ArrowRightIcon size={15} />
-              </button>
-            </div>
-          )}
+          <InfiniteScrollSentinel
+            hasMore={hasNextPage}
+            loadingMore={loadingMore}
+            error={loadMoreError}
+            itemCount={items.length}
+            onLoadMore={loadMore}
+          />
         </>
       )}
     </div>

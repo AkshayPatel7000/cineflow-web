@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
+import { InfiniteScrollSentinel } from "@/components/InfiniteScrollSentinel";
 import { MovieCard } from "@/components/MovieCard";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { discoverAnime, getAnimeGenres } from "@/lib/api/anilist";
@@ -13,6 +13,7 @@ import {
   getTvGenres,
 } from "@/lib/api/tmdb";
 import { hasValidTmdbKey } from "@/lib/config";
+import { appendUniqueMedia } from "@/lib/format";
 import type { GenreItem, MediaItem, MediaType } from "@/lib/types";
 import { getViewCache, setViewCache } from "@/lib/view-cache";
 
@@ -24,7 +25,7 @@ interface GenresListSnap {
 
 interface GenresResultSnap {
   items: MediaItem[];
-  totalPages: number;
+  page: number;
   hasNextPage: boolean;
 }
 
@@ -41,13 +42,12 @@ export function GenresClient() {
   const initialSort = initialType === "anime" ? "TRENDING_DESC" : "popularity.desc";
 
   const savedLists = getViewCache<GenresListSnap>("genres:lists");
-  const initialResKey = `genres:res:${initialType}:${initialGenre}:${initialSort}:1`;
+  const initialResKey = `genres:res:${initialType}:${initialGenre}:${initialSort}`;
   const initialRes = getViewCache<GenresResultSnap>(initialResKey);
 
   const [mediaType, setMediaType] = useState<MediaType>(initialType);
   const [selectedGenre, setSelectedGenre] = useState<string>(initialGenre);
   const [sort, setSort] = useState<string>(initialSort);
-  const [page, setPage] = useState<number>(1);
 
   const [movieGenres, setMovieGenres] = useState<GenreItem[]>(
     () => savedLists?.movieGenres || []
@@ -60,14 +60,17 @@ export function GenresClient() {
   );
   const [genresLoading, setGenresLoading] = useState<boolean>(!savedLists);
 
-  const [items, setItems] = useState<MediaItem[]>(() => initialRes?.items || []);
-  const [totalPages, setTotalPages] = useState<number>(initialRes?.totalPages || 1);
+  const [page, setPage] = useState<number>(initialRes?.page || 1);
   const [hasNextPage, setHasNextPage] = useState<boolean>(
     initialRes?.hasNextPage || false
   );
+  const [items, setItems] = useState<MediaItem[]>(() => initialRes?.items || []);
   const [loading, setLoading] = useState<boolean>(!initialRes);
+  const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
 
+  const tokenRef = useRef(0);
   const hasTmdb = hasValidTmdbKey();
 
   useEffect(() => {
@@ -79,7 +82,6 @@ export function GenresClient() {
       setMediaType(nextType);
       setSelectedGenre(nextGenre);
       setSort(nextType === "anime" ? "TRENDING_DESC" : "popularity.desc");
-      setPage(1);
     });
   }, [searchParams]);
 
@@ -136,98 +138,146 @@ export function GenresClient() {
     setMediaType(nextType);
     setSelectedGenre("");
     setSort(nextType === "anime" ? "TRENDING_DESC" : "popularity.desc");
-    setPage(1);
     updateRoute(nextType, "");
   };
 
   const handleSelectGenre = (genreId: string) => {
     setSelectedGenre(genreId);
-    setPage(1);
     updateRoute(mediaType, genreId);
   };
 
-  const loadResults = useCallback(async () => {
+  const fetchGenresPage = useCallback(
+    async (targetPage: number) => {
+      if (mediaType === "movie") {
+        const data = await discoverMovies({
+          page: targetPage,
+          genre: selectedGenre,
+          sort,
+        });
+        const totalPages = Math.min(data.total_pages || 1, 500);
+        return {
+          items: data.results || [],
+          hasNextPage: targetPage < totalPages,
+        };
+      }
+      if (mediaType === "tv") {
+        const data = await discoverTv({
+          page: targetPage,
+          genre: selectedGenre,
+          sort:
+            sort === "primary_release_date.desc" ? "first_air_date.desc" : sort,
+        });
+        const totalPages = Math.min(data.total_pages || 1, 500);
+        return {
+          items: data.results || [],
+          hasNextPage: targetPage < totalPages,
+        };
+      }
+      const data = await discoverAnime({
+        page: targetPage,
+        perPage: 24,
+        genre: selectedGenre || undefined,
+        sort,
+      });
+      return {
+        items: data.results || [],
+        hasNextPage: Boolean(data.pageInfo?.hasNextPage),
+      };
+    },
+    [mediaType, selectedGenre, sort]
+  );
+
+  const loadInitial = useCallback(async () => {
     if (mediaType !== "anime" && !hasTmdb) {
       setItems([]);
       setLoading(false);
       return;
     }
 
-    const resKey = `genres:res:${mediaType}:${selectedGenre}:${sort}:${page}`;
+    const resKey = `genres:res:${mediaType}:${selectedGenre}:${sort}`;
     const cached = getViewCache<GenresResultSnap>(resKey);
     if (cached) {
       setItems(cached.items);
-      setTotalPages(cached.totalPages);
+      setPage(cached.page);
       setHasNextPage(cached.hasNextPage);
       setLoading(false);
+      setLoadingMore(false);
       setError(null);
+      setLoadMoreError(null);
       return;
     }
 
+    const token = ++tokenRef.current;
     setLoading(true);
+    setLoadingMore(false);
     setError(null);
+    setLoadMoreError(null);
 
     try {
-      let nextItems: MediaItem[] = [];
-      let nextTotalPages = 1;
-      let nextHasNextPage = false;
-
-      if (mediaType === "movie") {
-        const data = await discoverMovies({
-          page,
-          genre: selectedGenre,
-          sort,
-        });
-        nextItems = data.results || [];
-        nextTotalPages = Math.min(data.total_pages || 1, 500);
-        nextHasNextPage = page < nextTotalPages;
-      } else if (mediaType === "tv") {
-        const data = await discoverTv({
-          page,
-          genre: selectedGenre,
-          sort:
-            sort === "primary_release_date.desc" ? "first_air_date.desc" : sort,
-        });
-        nextItems = data.results || [];
-        nextTotalPages = Math.min(data.total_pages || 1, 500);
-        nextHasNextPage = page < nextTotalPages;
-      } else {
-        const data = await discoverAnime({
-          page,
-          perPage: 24,
-          genre: selectedGenre || undefined,
-          sort,
-        });
-        nextItems = data.results || [];
-        nextTotalPages = data.pageInfo?.lastPage || 1;
-        nextHasNextPage = Boolean(data.pageInfo?.hasNextPage);
-      }
-
+      const res = await fetchGenresPage(1);
+      if (token !== tokenRef.current) return;
       setViewCache<GenresResultSnap>(resKey, {
-        items: nextItems,
-        totalPages: nextTotalPages,
-        hasNextPage: nextHasNextPage,
+        items: res.items,
+        page: 1,
+        hasNextPage: res.hasNextPage,
       });
-      setItems(nextItems);
-      setTotalPages(nextTotalPages);
-      setHasNextPage(nextHasNextPage);
+      setItems(res.items);
+      setPage(1);
+      setHasNextPage(res.hasNextPage);
     } catch (err) {
+      if (token !== tokenRef.current) return;
       setError(err instanceof Error ? err.message : "Failed to load titles.");
     } finally {
-      setLoading(false);
+      if (token === tokenRef.current) setLoading(false);
     }
-  }, [mediaType, hasTmdb, page, selectedGenre, sort]);
+  }, [mediaType, hasTmdb, selectedGenre, sort, fetchGenresPage]);
 
   useEffect(() => {
-    Promise.resolve().then(() => loadResults());
-  }, [loadResults]);
+    Promise.resolve().then(() => loadInitial());
+  }, [loadInitial]);
 
-  const handlePageChange = (nextPage: number) => {
-    setPage(nextPage);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
+  const loadMore = useCallback(async () => {
+    if ((mediaType !== "anime" && !hasTmdb) || loading || loadingMore || !hasNextPage) {
+      return;
     }
-  };
+    const nextPage = page + 1;
+    const token = tokenRef.current;
+    const resKey = `genres:res:${mediaType}:${selectedGenre}:${sort}`;
+
+    setLoadingMore(true);
+    setLoadMoreError(null);
+
+    try {
+      const res = await fetchGenresPage(nextPage);
+      if (token !== tokenRef.current) return;
+      setItems((prev) => {
+        const merged = appendUniqueMedia(prev, res.items);
+        setViewCache<GenresResultSnap>(resKey, {
+          items: merged,
+          page: nextPage,
+          hasNextPage: res.hasNextPage,
+        });
+        return merged;
+      });
+      setPage(nextPage);
+      setHasNextPage(res.hasNextPage);
+    } catch (err) {
+      if (token !== tokenRef.current) return;
+      setLoadMoreError(err instanceof Error ? err.message : "Failed to load more.");
+    } finally {
+      if (token === tokenRef.current) setLoadingMore(false);
+    }
+  }, [
+    mediaType,
+    hasTmdb,
+    loading,
+    loadingMore,
+    hasNextPage,
+    page,
+    selectedGenre,
+    sort,
+    fetchGenresPage,
+  ]);
 
   const selectedGenreName =
     activeGenres.find((g) => String(g.id) === String(selectedGenre))?.name ||
@@ -306,10 +356,7 @@ export function GenresClient() {
             id="genre-sort"
             className="filter-select"
             value={sort}
-            onChange={(e) => {
-              setSort(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => setSort(e.target.value)}
           >
             {mediaType === "anime" ? (
               <>
@@ -336,7 +383,7 @@ export function GenresClient() {
       ) : loading ? (
         <LoadingState message={`Loading ${selectedGenreName.toLowerCase()}…`} />
       ) : error ? (
-        <ErrorState message={error} onRetry={loadResults} />
+        <ErrorState message={error} onRetry={loadInitial} />
       ) : !items.length ? (
         <EmptyState
           title="No titles found"
@@ -353,33 +400,13 @@ export function GenresClient() {
             ))}
           </div>
 
-          {(page > 1 || hasNextPage) && (
-            <div className="pagination-bar">
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={page <= 1}
-                onClick={() => handlePageChange(page - 1)}
-              >
-                <ArrowLeftIcon size={15} />
-                <span>Previous</span>
-              </button>
-              <span>
-                {mediaType === "anime"
-                  ? `Page ${page}`
-                  : `Page ${page} of ${totalPages}`}
-              </span>
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={!hasNextPage}
-                onClick={() => handlePageChange(page + 1)}
-              >
-                <span>Next</span>
-                <ArrowRightIcon size={15} />
-              </button>
-            </div>
-          )}
+          <InfiniteScrollSentinel
+            hasMore={hasNextPage}
+            loadingMore={loadingMore}
+            error={loadMoreError}
+            itemCount={items.length}
+            onLoadMore={loadMore}
+          />
         </>
       )}
     </div>

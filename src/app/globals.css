@@ -925,6 +925,38 @@ a {
   color: var(--text-secondary);
 }
 
+/* Infinite Scroll Sentinel & Status */
+.infinite-scroll-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 64px;
+  margin-top: 18px;
+  padding: 12px 0;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
+.infinite-loading-row,
+.infinite-error-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.spinner-sm {
+  width: 24px;
+  height: 24px;
+  border-width: 2.5px;
+}
+
+.infinite-end-label {
+  font-size: 12px;
+  letter-spacing: 1.4px;
+  text-transform: uppercase;
+  opacity: 0.7;
+}
+
 /* Search Screen */
 .search-input-wrap {
   display: flex;

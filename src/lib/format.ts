@@ -96,6 +96,26 @@ export function episodeKey(
   return `${src}:tv:${String(showId)}:s${String(season)}:e${String(episode)}`;
 }
 
+export function appendUniqueMedia(
+  existing: MediaItem[],
+  incoming: MediaItem[]
+): MediaItem[] {
+  const seen = new Set(
+    existing.map(
+      (item) => `${item.source}:${item.mediaType}:${item.contentId ?? item.id}`
+    )
+  );
+  const merged = [...existing];
+  for (const item of incoming) {
+    const key = `${item.source}:${item.mediaType}:${item.contentId ?? item.id}`;
+    if (!seen.has(key)) {
+      seen.add(key);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
+
 export function normalizeItem(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   item: any,

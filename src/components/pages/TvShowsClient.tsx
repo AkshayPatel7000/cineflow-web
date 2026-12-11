@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeftIcon, ArrowRightIcon } from "@/components/Icons";
+import { InfiniteScrollSentinel } from "@/components/InfiniteScrollSentinel";
 import { MovieCard } from "@/components/MovieCard";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import {
@@ -13,6 +13,7 @@ import {
   getTvGenres,
 } from "@/lib/api/tmdb";
 import { hasValidTmdbKey } from "@/lib/config";
+import { appendUniqueMedia } from "@/lib/format";
 import { useCurrentYear } from "@/lib/hooks";
 import {
   detectDefaultRegion,
@@ -31,12 +32,12 @@ interface TvFiltersSnap {
   genre: string;
   year: string;
   rating: string;
-  page: number;
   genres: GenreItem[];
 }
 
 interface TvResultSnap {
   items: MediaItem[];
+  page: number;
   totalPages: number;
 }
 
@@ -54,9 +55,8 @@ export function TvShowsClient() {
   const initialGenre = savedUi?.genre || "";
   const initialYear = savedUi?.year || "";
   const initialRating = savedUi?.rating || "";
-  const initialPage = urlProvider && urlProvider !== savedUi?.providerSlug ? 1 : savedUi?.page || 1;
 
-  const initialResKey = `tv:res:${initialProvider}:${initialRegion}:${initialCategory}:${initialGenre}:${initialYear}:${initialRating}:${initialPage}`;
+  const initialResKey = `tv:res:${initialProvider}:${initialRegion}:${initialCategory}:${initialGenre}:${initialYear}:${initialRating}`;
   const initialRes = getViewCache<TvResultSnap>(initialResKey);
 
   const [genres, setGenres] = useState<GenreItem[]>(() => savedUi?.genres || []);
@@ -68,12 +68,16 @@ export function TvShowsClient() {
   const [genre, setGenre] = useState(initialGenre);
   const [year, setYear] = useState(initialYear);
   const [rating, setRating] = useState(initialRating);
-  const [page, setPage] = useState(initialPage);
+
+  const [page, setPage] = useState(initialRes?.page || 1);
   const [totalPages, setTotalPages] = useState(initialRes?.totalPages || 1);
   const [items, setItems] = useState<MediaItem[]>(() => initialRes?.items || []);
   const [loading, setLoading] = useState(!initialRes);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
 
+  const tokenRef = useRef(0);
   const hasTmdb = hasValidTmdbKey();
   const currentYear = useCurrentYear();
   const years = Array.from({ length: currentYear - 1979 }, (_, i) => currentYear - i);
@@ -89,7 +93,6 @@ export function TvShowsClient() {
     Promise.resolve().then(() => {
       if (urlProvider) setProviderSlug(urlProvider);
       if (urlRegion) setRegion(urlRegion);
-      setPage(1);
     });
   }, [urlProvider, urlRegion, savedUi?.region]);
 
@@ -108,30 +111,12 @@ export function TvShowsClient() {
       genre,
       year,
       rating,
-      page,
       genres,
     });
-  }, [providerSlug, region, category, genre, year, rating, page, genres]);
+  }, [providerSlug, region, category, genre, year, rating, genres]);
 
-  const loadResults = useCallback(async () => {
-    if (!hasTmdb) {
-      setLoading(false);
-      return;
-    }
-
-    const resKey = `tv:res:${providerSlug}:${region}:${category}:${genre}:${year}:${rating}:${page}`;
-    const cached = getViewCache<TvResultSnap>(resKey);
-    if (cached) {
-      setItems(cached.items);
-      setTotalPages(cached.totalPages);
-      setLoading(false);
-      setError(null);
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-    try {
+  const fetchTvPage = useCallback(
+    async (targetPage: number) => {
       const platform = OTT_PLATFORMS.find((p) => p.slug === providerSlug);
       const queryRegion = platform ? getPlatformQueryRegion(platform, region) : "";
       const watchProvider = platform
@@ -139,44 +124,121 @@ export function TvShowsClient() {
         : "";
 
       const hasCustomFilters = Boolean(genre || year || rating || watchProvider);
-      const data = hasCustomFilters
-        ? await discoverTv({
-            page,
-            genre,
-            year,
-            rating,
-            sort: category === "top_rated" ? "vote_average.desc" : "popularity.desc",
-            watchProvider,
-            watchRegion: queryRegion,
-          })
-        : category === "top_rated"
-        ? await getTopRatedTv(page)
-        : category === "on_the_air"
-        ? await getOnTheAirTv(page)
-        : await getPopularTv(page);
+      if (hasCustomFilters) {
+        return discoverTv({
+          page: targetPage,
+          genre,
+          year,
+          rating,
+          sort: category === "top_rated" ? "vote_average.desc" : "popularity.desc",
+          watchProvider,
+          watchRegion: queryRegion,
+        });
+      }
+      if (category === "top_rated") return getTopRatedTv(targetPage);
+      if (category === "on_the_air") return getOnTheAirTv(targetPage);
+      return getPopularTv(targetPage);
+    },
+    [providerSlug, region, category, genre, year, rating]
+  );
 
+  const loadInitial = useCallback(async () => {
+    if (!hasTmdb) {
+      setLoading(false);
+      return;
+    }
+
+    const resKey = `tv:res:${providerSlug}:${region}:${category}:${genre}:${year}:${rating}`;
+    const cached = getViewCache<TvResultSnap>(resKey);
+    if (cached) {
+      setItems(cached.items);
+      setPage(cached.page);
+      setTotalPages(cached.totalPages);
+      setLoading(false);
+      setLoadingMore(false);
+      setError(null);
+      setLoadMoreError(null);
+      return;
+    }
+
+    const token = ++tokenRef.current;
+    setLoading(true);
+    setLoadingMore(false);
+    setError(null);
+    setLoadMoreError(null);
+
+    try {
+      const data = await fetchTvPage(1);
+      if (token !== tokenRef.current) return;
       const nextItems = data.results || [];
       const nextTotalPages = Math.min(data.total_pages || 1, 500);
       setViewCache<TvResultSnap>(resKey, {
         items: nextItems,
+        page: 1,
         totalPages: nextTotalPages,
       });
       setItems(nextItems);
+      setPage(1);
       setTotalPages(nextTotalPages);
     } catch (err) {
+      if (token !== tokenRef.current) return;
       setError(err instanceof Error ? err.message : "Failed to load TV shows.");
     } finally {
-      setLoading(false);
+      if (token === tokenRef.current) setLoading(false);
     }
-  }, [hasTmdb, category, genre, year, rating, page, providerSlug, region]);
+  }, [hasTmdb, providerSlug, region, category, genre, year, rating, fetchTvPage]);
 
   useEffect(() => {
-    Promise.resolve().then(() => loadResults());
-  }, [loadResults]);
+    Promise.resolve().then(() => loadInitial());
+  }, [loadInitial]);
+
+  const loadMore = useCallback(async () => {
+    if (!hasTmdb || loading || loadingMore || page >= totalPages) return;
+    const nextPage = page + 1;
+    const token = tokenRef.current;
+    const resKey = `tv:res:${providerSlug}:${region}:${category}:${genre}:${year}:${rating}`;
+
+    setLoadingMore(true);
+    setLoadMoreError(null);
+
+    try {
+      const data = await fetchTvPage(nextPage);
+      if (token !== tokenRef.current) return;
+      const nextTotalPages = Math.min(data.total_pages || totalPages, 500);
+      setItems((prev) => {
+        const merged = appendUniqueMedia(prev, data.results || []);
+        setViewCache<TvResultSnap>(resKey, {
+          items: merged,
+          page: nextPage,
+          totalPages: nextTotalPages,
+        });
+        return merged;
+      });
+      setPage(nextPage);
+      setTotalPages(nextTotalPages);
+    } catch (err) {
+      if (token !== tokenRef.current) return;
+      setLoadMoreError(err instanceof Error ? err.message : "Failed to load more.");
+    } finally {
+      if (token === tokenRef.current) setLoadingMore(false);
+    }
+  }, [
+    hasTmdb,
+    loading,
+    loadingMore,
+    page,
+    totalPages,
+    providerSlug,
+    region,
+    category,
+    genre,
+    year,
+    rating,
+    fetchTvPage,
+  ]);
 
   const handleProviderChange = (nextSlug: string) => {
     setProviderSlug(nextSlug);
-    setPage(1);
     const params = new URLSearchParams();
     if (nextSlug) {
       params.set("provider", nextSlug);
@@ -184,13 +246,6 @@ export function TvShowsClient() {
     }
     const qs = params.toString();
     router.replace(qs ? `/tv?${qs}` : "/tv", { scroll: false });
-  };
-
-  const handlePageChange = (nextPage: number) => {
-    setPage(nextPage);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
   };
 
   const activePlatform = OTT_PLATFORMS.find((p) => p.slug === providerSlug);
@@ -227,10 +282,9 @@ export function TvShowsClient() {
             id="tv-category"
             className="filter-select"
             value={category}
-            onChange={(e) => {
-              setCategory(e.target.value as "popular" | "top_rated" | "on_the_air");
-              setPage(1);
-            }}
+            onChange={(e) =>
+              setCategory(e.target.value as "popular" | "top_rated" | "on_the_air")
+            }
           >
             <option value="popular">Popular</option>
             <option value="top_rated">Top Rated</option>
@@ -244,10 +298,7 @@ export function TvShowsClient() {
             id="tv-genre"
             className="filter-select"
             value={genre}
-            onChange={(e) => {
-              setGenre(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => setGenre(e.target.value)}
           >
             <option value="">All Genres</option>
             {genres.map((g) => (
@@ -264,10 +315,7 @@ export function TvShowsClient() {
             id="tv-year"
             className="filter-select"
             value={year}
-            onChange={(e) => {
-              setYear(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => setYear(e.target.value)}
           >
             <option value="">All Years</option>
             {years.map((y) => (
@@ -284,10 +332,7 @@ export function TvShowsClient() {
             id="tv-rating"
             className="filter-select"
             value={rating}
-            onChange={(e) => {
-              setRating(e.target.value);
-              setPage(1);
-            }}
+            onChange={(e) => setRating(e.target.value)}
           >
             <option value="">Any Rating</option>
             <option value="6">6.0+ ★</option>
@@ -305,7 +350,7 @@ export function TvShowsClient() {
       ) : loading ? (
         <LoadingState message="Loading TV shows…" />
       ) : error ? (
-        <ErrorState message={error} onRetry={loadResults} />
+        <ErrorState message={error} onRetry={loadInitial} />
       ) : !items.length ? (
         <EmptyState title="No TV shows found" subtitle="Try adjusting your filters." />
       ) : (
@@ -316,31 +361,13 @@ export function TvShowsClient() {
             ))}
           </div>
 
-          {totalPages > 1 && (
-            <div className="pagination-bar">
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={page <= 1}
-                onClick={() => handlePageChange(page - 1)}
-              >
-                <ArrowLeftIcon size={15} />
-                <span>Previous</span>
-              </button>
-              <span>
-                Page {page} of {totalPages}
-              </span>
-              <button
-                type="button"
-                className="secondary-button"
-                disabled={page >= totalPages}
-                onClick={() => handlePageChange(page + 1)}
-              >
-                <span>Next</span>
-                <ArrowRightIcon size={15} />
-              </button>
-            </div>
-          )}
+          <InfiniteScrollSentinel
+            hasMore={page < totalPages}
+            loadingMore={loadingMore}
+            error={loadMoreError}
+            itemCount={items.length}
+            onLoadMore={loadMore}
+          />
         </>
       )}
     </div>
