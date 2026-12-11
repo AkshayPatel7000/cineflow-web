@@ -100,8 +100,6 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
     loading: false,
     error: null,
   });
-  const [iframeKey, setIframeKey] = useState(0);
-  const loadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const playerRef = useRef(player);
 
   useEffect(() => {
@@ -155,15 +153,7 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
     return next;
   }, []);
 
-  const clearLoadTimer = useCallback(() => {
-    if (loadTimerRef.current) {
-      clearTimeout(loadTimerRef.current);
-      loadTimerRef.current = null;
-    }
-  }, []);
-
   const closePlayer = useCallback(() => {
-    clearLoadTimer();
     const current = playerRef.current;
     if (!current.open) return;
 
@@ -183,12 +173,10 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
         // ignore callback errors
       }
     }
-  }, [clearLoadTimer]);
+  }, []);
 
   const openPlayer = useCallback(
     (item: MediaItem, opts: PlayOptions = {}) => {
-      clearLoadTimer();
-
       if (!isOnline()) {
         setPlayer({
           open: true,
@@ -246,29 +234,42 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
         }).catch(() => {});
       }
 
-      setIframeKey((k) => k + 1);
+      const popup = window.open(embedUrl, "_blank");
+      if (popup) {
+        try {
+          popup.opener = null;
+        } catch {
+          // ignore cross-origin opener errors
+        }
+        setPlayer({
+          open: false,
+          item: null,
+          opts: {},
+          embedUrl: "",
+          loading: false,
+          error: null,
+        });
+        showToast("Opened player in new tab");
+        if (typeof opts.onClose === "function") {
+          try {
+            opts.onClose();
+          } catch {
+            // ignore callback errors
+          }
+        }
+        return;
+      }
+
       setPlayer({
         open: true,
         item,
         opts,
         embedUrl,
-        loading: true,
-        error: null,
+        loading: false,
+        error: "Your browser blocked opening a new tab. Tap Open in New Tab below to play.",
       });
-
-      loadTimerRef.current = setTimeout(() => {
-        setPlayer((prev) =>
-          prev.open && prev.loading
-            ? {
-                ...prev,
-                loading: false,
-                error: "Player took too long to respond. Please retry or open in a new tab.",
-              }
-            : prev
-        );
-      }, 15000);
     },
-    [clearLoadTimer, settings.autoplay]
+    [settings.autoplay, showToast]
   );
 
   const retryPlayer = useCallback(() => {
@@ -500,69 +501,30 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
           </header>
 
           <div className="player-frame-wrap">
-            {player.embedUrl && !player.error && (
-              <iframe
-                key={iframeKey}
-                src={player.embedUrl}
-                title="CineFlow Video Player"
-                allowFullScreen
-                allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                referrerPolicy="strict-origin-when-cross-origin"
-                onLoad={() => {
-                  clearLoadTimer();
-                  setPlayer((prev) => ({ ...prev, loading: false }));
-                }}
-                onError={() => {
-                  clearLoadTimer();
-                  setPlayer((prev) => ({
-                    ...prev,
-                    loading: false,
-                    error:
-                      "The video player failed to load. Check your connection and try again.",
-                  }));
-                }}
-              />
-            )}
-
-            {player.loading && !player.error && (
-              <div className="player-overlay-state">
-                <div className="spinner" aria-hidden="true" />
-                <p>Connecting to player…</p>
-              </div>
-            )}
-
-            {player.error && (
-              <div className="player-overlay-state" role="alert">
-                <h3>Playback Unavailable</h3>
-                <p>{player.error}</p>
-                <div className="player-error-actions">
-                  <button
-                    type="button"
+            <div className="player-overlay-state" role="alert">
+              <h3>{player.error ? "Open Player in New Tab" : "Playback Unavailable"}</h3>
+              <p>{player.error || "Ready to open stream in a new browser tab."}</p>
+              <div className="player-error-actions">
+                {player.embedUrl && (
+                  <a
+                    href={player.embedUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="primary-button"
-                    onClick={retryPlayer}
+                    onClick={() => setTimeout(closePlayer, 150)}
                   >
-                    Retry
-                  </button>
-                  {player.embedUrl && (
-                    <a
-                      href={player.embedUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="secondary-button"
-                    >
-                      Open in New Tab ↗
-                    </a>
-                  )}
-                  <button
-                    type="button"
-                    className="secondary-button"
-                    onClick={closePlayer}
-                  >
-                    Exit Player
-                  </button>
-                </div>
+                    Open in New Tab ↗
+                  </a>
+                )}
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={closePlayer}
+                >
+                  Close
+                </button>
               </div>
-            )}
+            </div>
           </div>
         </section>
       )}
