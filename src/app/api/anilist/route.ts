@@ -3,7 +3,7 @@ import { CINEFLOW_CONFIG } from "@/lib/config";
 
 export async function POST(request: NextRequest) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6000);
+  const timer = setTimeout(() => controller.abort(), 10000);
 
   try {
     const payload = await request.text();

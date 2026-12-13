@@ -126,7 +126,7 @@ async function graphql<T>(
         },
         body: JSON.stringify({ query, variables }),
       },
-      { retries: 1, baseDelayMs: 400, timeoutMs: 6500 }
+      { retries: 1, baseDelayMs: 500, timeoutMs: 12000 }
     );
     if (!res.ok) {
       throw new Error(`AniList request failed (${res.status})`);

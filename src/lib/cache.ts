@@ -31,21 +31,29 @@ export async function getCached<T>(key: string): Promise<T | null> {
   const mem = peekCachedSync<T>(key);
   if (mem !== null) return mem;
 
-  const entry = await getRecord<CacheEntry<T>>(STORE, key);
-  if (!entry) return null;
-  if (entry.expiresAt && entry.expiresAt <= Date.now()) {
-    removeRecord(STORE, key).catch(() => {});
+  try {
+    const entry = await getRecord<CacheEntry<T>>(STORE, key);
+    if (!entry) return null;
+    if (entry.expiresAt && entry.expiresAt <= Date.now()) {
+      removeRecord(STORE, key).catch(() => {});
+      return null;
+    }
+    memoryCache.set(key, entry);
+    return entry.data;
+  } catch {
     return null;
   }
-  memoryCache.set(key, entry);
-  return entry.data;
 }
 
 export async function getStaleCached<T>(key: string): Promise<T | null> {
   const mem = memoryCache.get(key);
   if (mem) return mem.data as T;
-  const entry = await getRecord<CacheEntry<T>>(STORE, key);
-  return entry ? entry.data : null;
+  try {
+    const entry = await getRecord<CacheEntry<T>>(STORE, key);
+    return entry ? entry.data : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function setCached<T>(

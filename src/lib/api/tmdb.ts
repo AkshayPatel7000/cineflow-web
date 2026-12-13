@@ -34,7 +34,7 @@ async function fetchJsonWithRetry<T>(url: string): Promise<T> {
   const res = await fetchWithRetry(
     url,
     { method: "GET", headers: { Accept: "application/json" } },
-    { retries: 1, baseDelayMs: 400, timeoutMs: 6500 }
+    { retries: 1, baseDelayMs: 500, timeoutMs: 12000 }
   );
   if (!res.ok) {
     throw new Error(`TMDB request failed (${res.status})`);

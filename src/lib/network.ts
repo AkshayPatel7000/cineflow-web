@@ -21,7 +21,7 @@ export async function fetchWithRetry(
   const baseDelayMs =
     typeof retryOptions.baseDelayMs === "number" ? retryOptions.baseDelayMs : 400;
   const timeoutMs =
-    typeof retryOptions.timeoutMs === "number" ? retryOptions.timeoutMs : 5500;
+    typeof retryOptions.timeoutMs === "number" ? retryOptions.timeoutMs : 12000;
 
   let attempt = 0;
 
@@ -58,14 +58,13 @@ export async function fetchWithRetry(
       throw err;
     } catch (err) {
       if (timer) clearTimeout(timer);
-      // Do not loop through multiple full timeouts if the network is blackholed
-      if (timedOut) {
-        throw new Error("Request timed out. The API may be unreachable on this network.");
-      }
       if (attempt < maxRetries) {
         attempt += 1;
         await sleep(baseDelayMs * Math.pow(2, attempt - 1));
         continue;
+      }
+      if (timedOut) {
+        throw new Error("Request timed out. The API may be unreachable on this network.");
       }
       throw err;
     }

@@ -9,6 +9,13 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: false,
   poweredByHeader: false,
+  allowedDevOrigins: [
+    "192.168.1.17",
+    "192.168.*.*",
+    "10.*.*.*",
+    "172.16.*.*",
+    "*.local",
+  ],
   env: {
     NEXT_PUBLIC_APP_VERSION: pkg.version || "1.0.0",
   },
