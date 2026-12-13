@@ -11,6 +11,7 @@ import React, {
 import { pruneExpiredCache, syncVersionedCache } from "@/lib/cache";
 import { APP_VERSION } from "@/lib/config";
 import { markWatched, saveProgress } from "@/lib/history";
+import { trackEvent } from "./GoogleAnalytics";
 import { isOnline, onStatusChange } from "@/lib/network";
 import { DEFAULT_SETTINGS, getSettings, saveSettings } from "@/lib/storage";
 import type { MediaItem, MediaSource, MediaType, PlayOptions, UserSettings } from "@/lib/types";
@@ -257,6 +258,14 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
         item.source || (mediaType === "anime" ? "anilist" : "tmdb");
       const contentId = item.externalId ?? item.contentId ?? item.id;
       const isEpisodic = mediaType === "tv" || mediaType === "anime";
+
+      trackEvent("play_media", {
+        media_type: mediaType,
+        source,
+        content_id: contentId != null ? String(contentId) : "",
+        title: item.title || item.name || "Untitled",
+        mode: opts.mode || "embed",
+      });
 
       if (contentId != null) {
         saveProgress({

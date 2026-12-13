@@ -3,6 +3,7 @@ import { Inter, Newsreader } from "next/font/google";
 import { AmbientBackground } from "@/components/AmbientBackground";
 import { CineFlowProvider } from "@/components/CineFlowProvider";
 import { Footer } from "@/components/Footer";
+import { GoogleAnalytics } from "@/components/GoogleAnalytics";
 import { Header } from "@/components/Header";
 import { NavigationProgress } from "@/components/NavigationProgress";
 import { PageTransition } from "@/components/PageTransition";
@@ -114,6 +115,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${inter.variable} ${newsreader.variable}`}>
       <body data-theme="cinematic">
+        <GoogleAnalytics />
         <CineFlowProvider>
           <div className="app-shell">
             <TvRemoteNavigation />
