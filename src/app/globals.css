@@ -3831,3 +3831,46 @@ a {
     grid-template-columns: 1fr;
   }
 }
+
+/* Fallbacks for older Smart TV / WebView browsers without CSS aspect-ratio */
+@supports not (aspect-ratio: 1 / 1) {
+  .poster-media,
+  .skeleton-poster {
+    height: 0;
+    padding-bottom: 150%;
+  }
+
+  .poster-media .poster-placeholder {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .details-poster,
+  .skeleton-details-poster {
+    height: 345px;
+  }
+
+  .cast-avatar {
+    height: 198px;
+  }
+
+  .episode-thumb {
+    height: 95px;
+  }
+
+  .trailer-frame-wrap {
+    height: 0;
+    padding-bottom: 56.25%;
+  }
+
+  .trailer-frame-wrap iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+  }
+}

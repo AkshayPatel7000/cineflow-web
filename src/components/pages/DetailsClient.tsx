@@ -341,10 +341,10 @@ export function DetailsClient() {
           <div className="details-poster">
             {posterUrl ? (
               <Image
-                unoptimized
                 src={posterUrl}
                 alt={item.title}
                 fill
+                priority
                 sizes="230px"
                 style={{ objectFit: "cover" }}
               />
@@ -582,7 +582,6 @@ export function DetailsClient() {
                     <div className="ott-provider-logo">
                       {prov.logoPath ? (
                         <Image
-                          unoptimized
                           src={tmdbImageUrl(prov.logoPath, "w92")}
                           alt={prov.name}
                           fill
@@ -680,7 +679,6 @@ export function DetailsClient() {
                     <div className="cast-avatar">
                       {profileUrl ? (
                         <Image
-                          unoptimized
                           src={profileUrl}
                           alt={person.name}
                           fill

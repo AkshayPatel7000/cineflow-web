@@ -65,7 +65,7 @@ export function MovieCard({ item, subtitle, progress, badge }: MovieCardProps) {
       <div className="poster-media">
         {activeSrc && imgStage !== "failed" ? (
           <Image
-            unoptimized
+            unoptimized={imgStage === "proxy"}
             src={activeSrc}
             alt={label}
             fill

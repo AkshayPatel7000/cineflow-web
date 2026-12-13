@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { getBackdropUrl } from "@/lib/api/image";
 import { formatRating, formatYear, stripHtml, titleOf } from "@/lib/format";
@@ -34,11 +35,18 @@ export function HeroBanner({ item, eyebrow }: HeroBannerProps) {
 
   return (
     <div className="hero-wrap">
-      <section
-        className="hero"
-        style={bgUrl ? { backgroundImage: `url("${bgUrl}")` } : undefined}
-      >
-        <div className="hero-shade" />
+      <section className="hero">
+        {bgUrl && (
+          <Image
+            src={bgUrl}
+            alt={title}
+            fill
+            priority
+            sizes="(max-width: 1200px) 100vw, 1280px"
+            style={{ objectFit: "cover", objectPosition: "center 25%", zIndex: 0 }}
+          />
+        )}
+        <div className="hero-shade" style={{ zIndex: 1 }} />
         <div className="hero-copy">
           <p className="eyebrow">
             {eyebrow || `${typeLabel} · CINEFLOW PICK`}

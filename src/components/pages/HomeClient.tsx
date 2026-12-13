@@ -411,7 +411,6 @@ export function HomeClient() {
                   >
                     <span className="ott-filter-logo">
                       <Image
-                        unoptimized
                         src={tmdbImageUrl(platform.logoPath, "w92")}
                         alt=""
                         fill

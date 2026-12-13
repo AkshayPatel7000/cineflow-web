@@ -149,7 +149,6 @@ export function EpisodeList({ item, onPlayEpisode }: EpisodeListProps) {
         <div className="episode-thumb">
           {stillUrl ? (
             <Image
-              unoptimized
               src={stillUrl}
               alt={epData.name || `Episode ${epData.episode_number}`}
               fill
