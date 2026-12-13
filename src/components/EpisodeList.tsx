@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Image from "next/image";
-import { getStillUrl } from "@/lib/api/image";
+import { getStillUrl, IMAGE_BLUR_DATA_URL } from "@/lib/api/image";
 import { getTvSeason } from "@/lib/api/tmdb";
 import { formatTime } from "@/lib/format";
 import { getShowEpisodesProgress } from "@/lib/history";
@@ -153,6 +153,8 @@ export function EpisodeList({ item, onPlayEpisode }: EpisodeListProps) {
               alt={epData.name || `Episode ${epData.episode_number}`}
               fill
               sizes="180px"
+              placeholder="blur"
+              blurDataURL={IMAGE_BLUR_DATA_URL}
               style={{ objectFit: "cover" }}
             />
           ) : (

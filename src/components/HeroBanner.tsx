@@ -3,7 +3,7 @@
 import React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { getBackdropUrl } from "@/lib/api/image";
+import { getBackdropUrl, IMAGE_BLUR_DATA_URL } from "@/lib/api/image";
 import { formatRating, formatYear, stripHtml, titleOf } from "@/lib/format";
 import type { MediaItem } from "@/lib/types";
 import { useCineFlow } from "./CineFlowProvider";
@@ -43,6 +43,8 @@ export function HeroBanner({ item, eyebrow }: HeroBannerProps) {
             fill
             priority
             sizes="(max-width: 1200px) 100vw, 1280px"
+            placeholder="blur"
+            blurDataURL={IMAGE_BLUR_DATA_URL}
             style={{ objectFit: "cover", objectPosition: "center 25%", zIndex: 0 }}
           />
         )}

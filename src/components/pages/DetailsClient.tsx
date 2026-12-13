@@ -20,7 +20,12 @@ import {
 } from "@/components/Icons";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { getAnimeDetails } from "@/lib/api/anilist";
-import { getBackdropUrl, getPosterUrl, tmdbImageUrl } from "@/lib/api/image";
+import {
+  getBackdropUrl,
+  getPosterUrl,
+  IMAGE_BLUR_DATA_URL,
+  tmdbImageUrl,
+} from "@/lib/api/image";
 import { getMovieDetails, getTvDetails, normalizeTmdbItem } from "@/lib/api/tmdb";
 import { hasValidTmdbKey } from "@/lib/config";
 import { formatRating, formatTime, formatYear } from "@/lib/format";
@@ -346,6 +351,8 @@ export function DetailsClient() {
                 fill
                 priority
                 sizes="230px"
+                placeholder="blur"
+                blurDataURL={IMAGE_BLUR_DATA_URL}
                 style={{ objectFit: "cover" }}
               />
             ) : (
@@ -683,6 +690,8 @@ export function DetailsClient() {
                           alt={person.name}
                           fill
                           sizes="132px"
+                          placeholder="blur"
+                          blurDataURL={IMAGE_BLUR_DATA_URL}
                           style={{ objectFit: "cover" }}
                         />
                       ) : (

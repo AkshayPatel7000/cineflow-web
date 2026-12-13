@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { getPosterUrl } from "@/lib/api/image";
+import { getPosterUrl, IMAGE_BLUR_DATA_URL } from "@/lib/api/image";
 import { formatRating, formatYear, titleOf } from "@/lib/format";
 import type { MediaItem } from "@/lib/types";
 import { StarIcon } from "./Icons";
@@ -70,6 +70,8 @@ export function MovieCard({ item, subtitle, progress, badge }: MovieCardProps) {
             alt={label}
             fill
             sizes="(max-width: 640px) 150px, 200px"
+            placeholder="blur"
+            blurDataURL={IMAGE_BLUR_DATA_URL}
             style={{ objectFit: "cover" }}
             onError={() => {
               setImgStage((prev) => (prev === "primary" ? "proxy" : "failed"));

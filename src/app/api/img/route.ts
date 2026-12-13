@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   }
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 5000);
+  const timer = setTimeout(() => controller.abort(), 8000);
 
   try {
     const res = await fetch(target.toString(), {
