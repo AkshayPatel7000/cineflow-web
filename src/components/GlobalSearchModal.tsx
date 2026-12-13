@@ -8,7 +8,7 @@ import { searchAnime } from "@/lib/api/anilist";
 import { searchMovies, searchTv } from "@/lib/api/tmdb";
 import { hasValidTmdbKey } from "@/lib/config";
 import { formatRating, formatYear } from "@/lib/format";
-import { useDebouncedValue } from "@/lib/hooks";
+import { useDebouncedValue, useVoiceSearch } from "@/lib/hooks";
 import {
   addRecentSearch,
   clearRecentSearches,
@@ -16,7 +16,8 @@ import {
 } from "@/lib/search-history";
 import type { MediaItem } from "@/lib/types";
 import { getViewCache, setViewCache } from "@/lib/view-cache";
-import { ClockIcon, CloseIcon, SearchIcon, StarIcon } from "./Icons";
+import { useCineFlow } from "./CineFlowProvider";
+import { ClockIcon, CloseIcon, MicIcon, SearchIcon, StarIcon } from "./Icons";
 
 type SearchTab = "all" | "movie" | "tv" | "anime";
 
@@ -55,11 +56,16 @@ function getDetailsHref(item: MediaItem): string {
 
 export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
   const router = useRouter();
+  const { showToast } = useCineFlow();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const tokenRef = useRef(0);
   const hasTmdb = hasValidTmdbKey();
 
   const [query, setQuery] = useState("");
+  const { listening, toggle: toggleVoice } = useVoiceSearch({
+    onTranscript: setQuery,
+    onStatus: showToast,
+  });
   const debouncedQuery = useDebouncedValue(query, 300).trim();
   const [tab, setTab] = useState<SearchTab>("all");
   const [movies, setMovies] = useState<MediaItem[]>([]);
@@ -243,6 +249,16 @@ export function GlobalSearchModal({ open, onClose }: GlobalSearchModalProps) {
               <CloseIcon size={14} />
             </button>
           )}
+          <button
+            type="button"
+            className={`voice-mic-btn${listening ? " is-listening" : ""}`}
+            aria-label="Voice search"
+            aria-pressed={listening}
+            title="Voice search"
+            onClick={toggleVoice}
+          >
+            <MicIcon size={15} />
+          </button>
           <button
             type="button"
             className="global-search-esc"

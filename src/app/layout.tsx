@@ -6,6 +6,7 @@ import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { NavigationProgress } from "@/components/NavigationProgress";
 import { PageTransition } from "@/components/PageTransition";
+import { TvRemoteNavigation } from "@/components/TvRemoteNavigation";
 import "./globals.css";
 
 const inter = Inter({
@@ -115,6 +116,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body data-theme="cinematic">
         <CineFlowProvider>
           <div className="app-shell">
+            <TvRemoteNavigation />
             <NavigationProgress />
             <AmbientBackground />
             <Header />

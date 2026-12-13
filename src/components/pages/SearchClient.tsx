@@ -2,12 +2,14 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ClockIcon, CloseIcon, SearchIcon } from "@/components/Icons";
+import { useCineFlow } from "@/components/CineFlowProvider";
+import { ClockIcon, CloseIcon, MicIcon, SearchIcon } from "@/components/Icons";
 import { MovieCard } from "@/components/MovieCard";
 import { EmptyState, LoadingState } from "@/components/StateViews";
 import { searchAnime } from "@/lib/api/anilist";
 import { searchMovies, searchTv } from "@/lib/api/tmdb";
 import { hasValidTmdbKey } from "@/lib/config";
+import { useVoiceSearch } from "@/lib/hooks";
 import {
   addRecentSearch,
   clearRecentSearches,
@@ -33,6 +35,7 @@ function safeCall<T>(promise: Promise<T>, fallback: T): Promise<T> {
 export function SearchClient() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { showToast } = useCineFlow();
   const urlQ = searchParams.get("q") || "";
   const savedSnap = getViewCache<SearchSnap>("search:last");
 
@@ -140,6 +143,11 @@ export function SearchClient() {
     });
   };
 
+  const { listening, toggle: toggleVoice } = useVoiceSearch({
+    onTranscript: handleQueryChange,
+    onStatus: showToast,
+  });
+
   let visibleList: MediaItem[] = [];
   if (tab === "all" || tab === "movie") visibleList = visibleList.concat(movies);
   if (tab === "all" || tab === "tv") visibleList = visibleList.concat(tv);
@@ -166,16 +174,28 @@ export function SearchClient() {
             onChange={(e) => handleQueryChange(e.target.value)}
             aria-label="Search movies, TV shows and anime"
           />
-          {query && (
+          <div className="search-input-actions">
+            {query && (
+              <button
+                type="button"
+                className="search-input-clear"
+                aria-label="Clear search"
+                onClick={() => handleQueryChange("")}
+              >
+                <CloseIcon size={15} />
+              </button>
+            )}
             <button
               type="button"
-              className="search-input-clear"
-              aria-label="Clear search"
-              onClick={() => handleQueryChange("")}
+              className={`voice-mic-btn${listening ? " is-listening" : ""}`}
+              aria-label="Voice search"
+              aria-pressed={listening}
+              title="Voice search"
+              onClick={toggleVoice}
             >
-              <CloseIcon size={15} />
+              <MicIcon size={16} />
             </button>
-          )}
+          </div>
         </div>
       </div>
 

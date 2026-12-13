@@ -121,10 +121,16 @@ a {
   text-decoration: none;
 }
 
-/* Web Keyboard Focus Ring */
+/* Web Keyboard & TV Remote Focus Ring */
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
+}
+
+[data-tv="true"] :focus-visible,
+[data-tv="true"] :focus {
+  outline: 3px solid var(--accent-strong);
+  outline-offset: 4px;
 }
 
 /* Utility Classes */
@@ -1881,13 +1887,17 @@ a {
 .filter-search-input {
   width: 100%;
   height: 40px;
-  padding: 0 34px 0 36px;
+  padding: 0 42px 0 36px;
   border-radius: 10px;
   background-color: var(--surface-elevated);
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
   font-size: var(--text-sm);
   transition: border-color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.filter-search-input.has-clear {
+  padding-right: 68px;
 }
 
 .filter-search-input::placeholder {
@@ -1909,9 +1919,15 @@ a {
   appearance: none;
 }
 
-.filter-search-clear {
+.filter-search-actions {
   position: absolute;
-  right: 8px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.filter-search-clear {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1921,6 +1937,39 @@ a {
   color: var(--text-muted);
   background: transparent;
   transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.voice-mic-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--text-muted);
+  background: transparent;
+  cursor: pointer;
+  transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.voice-mic-btn:hover {
+  color: var(--accent-strong);
+  background-color: rgba(214, 184, 138, 0.14);
+}
+
+.voice-mic-btn.is-listening {
+  color: #0b0c0f;
+  background-color: var(--accent);
+  animation: voiceMicPulse 1.2s ease-in-out infinite;
+}
+
+@keyframes voiceMicPulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(214, 184, 138, 0.55);
+  }
+  50% {
+    box-shadow: 0 0 0 8px rgba(214, 184, 138, 0);
+  }
 }
 
 .filter-search-clear:hover {
@@ -2078,7 +2127,7 @@ a {
 
 .search-input {
   width: 100%;
-  padding: 15px 44px 15px 44px;
+  padding: 15px 78px 15px 44px;
   background-color: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: 14px;
@@ -2102,9 +2151,15 @@ a {
   appearance: none;
 }
 
-.search-input-clear {
+.search-input-actions {
   position: absolute;
   right: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.search-input-clear {
   display: inline-flex;
   align-items: center;
   justify-content: center;
