@@ -10,6 +10,7 @@ import {
   FilmIcon,
   GridIcon,
   HomeIcon,
+  LayersIcon,
   SearchIcon,
   SettingsIcon,
   SparklesIcon,
@@ -23,6 +24,7 @@ const DESKTOP_NAV_ITEMS = [
   { href: "/movies", label: "Movies", Icon: FilmIcon },
   { href: "/tv", label: "TV Shows", Icon: TvIcon },
   { href: "/anime", label: "Anime", Icon: SparklesIcon },
+  { href: "/universes", label: "Universes", Icon: LayersIcon },
   { href: "/genres", label: "Genres", Icon: GridIcon },
   { href: "/watchlist", label: "My List", Icon: BookmarkIcon },
   { href: "/settings", label: "Settings", Icon: SettingsIcon },
@@ -139,6 +141,14 @@ function HeaderInner() {
             >
               <SparklesIcon size={13} />
               <span>Anime</span>
+            </Link>
+            <Link
+              href="/universes"
+              className={`mobile-icon-link${isActive("/universes") ? " is-current" : ""}`}
+              aria-label="Universes"
+              title="Shared Universes"
+            >
+              <LayersIcon size={17} />
             </Link>
             <button
               type="button"

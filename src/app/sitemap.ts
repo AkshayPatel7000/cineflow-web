@@ -9,6 +9,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/movies",
     "/tv",
     "/anime",
+    "/universes",
     "/genres",
     "/search",
     "/watchlist",

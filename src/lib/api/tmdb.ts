@@ -305,3 +305,54 @@ export async function getTvGenres(): Promise<GenreItem[]> {
   });
   return data?.genres || [];
 }
+
+export interface TmdbCollectionSummary {
+  id: number;
+  name: string;
+  overview?: string;
+  poster_path?: string | null;
+  backdrop_path?: string | null;
+}
+
+export interface TmdbCollectionDetails {
+  id: number;
+  name: string;
+  overview?: string;
+  parts: MediaItem[];
+}
+
+export async function searchCollections(
+  query: string
+): Promise<TmdbCollectionSummary[]> {
+  const q = String(query || "").trim();
+  if (!q) return [];
+  const data = await request<{ results?: TmdbCollectionSummary[] }>(
+    "/search/collection",
+    {
+      params: { query: q, page: 1, include_adult: "false" },
+      cacheKey: `tmdb:search:collection:${q.toLowerCase()}`,
+      ttlKind: "trending",
+    }
+  );
+  return data?.results || [];
+}
+
+export async function getCollectionDetails(
+  id: string | number
+): Promise<TmdbCollectionDetails | null> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const data = await request<any>(`/collection/${encodeURIComponent(String(id))}`, {
+    cacheKey: `tmdb:collection:${id}`,
+    ttlKind: "details",
+  });
+  if (!data || !data.id) return null;
+  const parts = Array.isArray(data.parts)
+    ? data.parts.map((p: unknown) => normalizeTmdbItem(p, "movie"))
+    : [];
+  return {
+    id: data.id,
+    name: data.name || "Collection",
+    overview: data.overview || "",
+    parts,
+  };
+}
