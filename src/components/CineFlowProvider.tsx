@@ -115,6 +115,8 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
   });
   const [iframeKey, setIframeKey] = useState(0);
   const [quipIndex, setQuipIndex] = useState(0);
+  const [autoRetrySec, setAutoRetrySec] = useState<number | null>(null);
+  const autoRetryCountRef = useRef(0);
   const loadTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const playerRef = useRef(player);
 
@@ -188,6 +190,8 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
 
   const closePlayer = useCallback(() => {
     clearLoadTimer();
+    autoRetryCountRef.current = 0;
+    setAutoRetrySec(null);
     const current = playerRef.current;
     if (!current.open) return;
 
@@ -333,12 +337,51 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
     [clearLoadTimer, settings.autoplay, showToast]
   );
 
-  const retryPlayer = useCallback(() => {
-    const current = playerRef.current;
-    if (current.item) {
-      openPlayer(current.item, current.opts);
+  const retryPlayer = useCallback(
+    (isAuto = false) => {
+      if (!isAuto) {
+        autoRetryCountRef.current = 0;
+      }
+      setAutoRetrySec(null);
+      const current = playerRef.current;
+      if (current.item) {
+        openPlayer(current.item, current.opts);
+      }
+    },
+    [openPlayer]
+  );
+
+  useEffect(() => {
+    const canAutoRetry =
+      player.open &&
+      Boolean(player.error) &&
+      Boolean(player.embedUrl) &&
+      player.opts.mode !== "new-tab" &&
+      online &&
+      autoRetryCountRef.current < 2;
+
+    if (!canAutoRetry) {
+      Promise.resolve().then(() => setAutoRetrySec(null));
+      return;
     }
-  }, [openPlayer]);
+
+    let remaining = 5;
+    Promise.resolve().then(() => setAutoRetrySec(remaining));
+
+    const timer = setInterval(() => {
+      remaining -= 1;
+      if (remaining <= 0) {
+        clearInterval(timer);
+        setAutoRetrySec(null);
+        autoRetryCountRef.current += 1;
+        retryPlayer(true);
+      } else {
+        setAutoRetrySec(remaining);
+      }
+    }, 1000);
+
+    return () => clearInterval(timer);
+  }, [player.open, player.error, player.embedUrl, player.opts.mode, online, retryPlayer]);
 
   // Listen to Vidly postMessage playback progress events
   useEffect(() => {
@@ -533,7 +576,7 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 className="player-icon-btn"
-                onClick={retryPlayer}
+                onClick={() => retryPlayer(false)}
                 aria-label="Reload player"
                 title="Reload player"
               >
@@ -625,13 +668,26 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
               <div className="player-overlay-state" role="alert">
                 <h3>Playback Unavailable</h3>
                 <p>{player.error}</p>
+                <p className="player-error-tip">
+                  {autoRetrySec !== null ? (
+                    <>
+                      Auto-retrying in <strong>{autoRetrySec}s</strong>… Streams often load on a second attempt, or tap{" "}
+                      <strong>Open in New Tab</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Tip: Try hitting <strong>Retry</strong> once or twice—streams often load on a second attempt—or use{" "}
+                      <strong>Open in New Tab</strong> to play in a new window.
+                    </>
+                  )}
+                </p>
                 <div className="player-error-actions">
                   <button
                     type="button"
                     className="primary-button"
-                    onClick={retryPlayer}
+                    onClick={() => retryPlayer(false)}
                   >
-                    Retry
+                    {autoRetrySec !== null ? `Retry (${autoRetrySec}s)` : "Retry"}
                   </button>
                   {player.embedUrl && (
                     <a

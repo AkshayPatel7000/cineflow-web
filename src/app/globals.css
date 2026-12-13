@@ -1750,6 +1750,18 @@ a {
   animation: quipFadeIn 280ms ease both;
 }
 
+.player-error-tip {
+  margin: 2px 0 4px;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  max-width: 440px;
+  line-height: 1.5;
+}
+
+.player-error-tip strong {
+  color: var(--text-secondary);
+}
+
 @keyframes quipFadeIn {
   from {
     opacity: 0;
