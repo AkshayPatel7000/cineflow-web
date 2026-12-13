@@ -152,7 +152,7 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
     });
     syncVersionedCache(APP_VERSION)
       .then(() => pruneExpiredCache())
-      .catch(() => {});
+      .catch(() => { });
 
     // Sync initial online state asynchronously
     Promise.resolve().then(() => {
@@ -271,7 +271,7 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
           episode: isEpisodic && opts.episode != null ? Number(opts.episode) : null,
           currentTime: opts.startTime && opts.startTime > 0 ? Number(opts.startTime) : 1,
           duration: 0,
-        }).catch(() => {});
+        }).catch(() => { });
       }
 
       if (opts.mode === "new-tab") {
@@ -326,13 +326,13 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
         setPlayer((prev) =>
           prev.open && prev.loading
             ? {
-                ...prev,
-                loading: false,
-                error: "Player took too long to respond. Please retry or open in a new tab.",
-              }
+              ...prev,
+              loading: false,
+              error: "Player took too long to respond. Please retry or open in a new tab.",
+            }
             : prev
         );
-      }, 15000);
+      }, 40000);
     },
     [clearLoadTimer, settings.autoplay, showToast]
   );
@@ -420,7 +420,7 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
         const duration = Math.max(0, Number(data.duration) || 0);
 
         if (eventName === "ended") {
-          markWatched(source, contentId, mediaType, season, episode).catch(() => {});
+          markWatched(source, contentId, mediaType, season, episode).catch(() => { });
         } else {
           saveProgress({
             source,
@@ -433,7 +433,7 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
             episode,
             currentTime,
             duration,
-          }).catch(() => {});
+          }).catch(() => { });
         }
       } else if (msg.type === "SYNC_HISTORY") {
         const currentTime = Math.max(
@@ -442,7 +442,7 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
         );
         const duration = Math.max(0, Number(data.duration) || 0);
         if (data.completed === true) {
-          markWatched(source, contentId, mediaType, season, episode).catch(() => {});
+          markWatched(source, contentId, mediaType, season, episode).catch(() => { });
         } else {
           saveProgress({
             source,
@@ -455,7 +455,7 @@ export function CineFlowProvider({ children }: { children: React.ReactNode }) {
             episode,
             currentTime,
             duration,
-          }).catch(() => {});
+          }).catch(() => { });
         }
       }
     }
